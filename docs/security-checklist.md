@@ -2,6 +2,29 @@
 
 Reviewed at the end of every phase against the OWASP Top 10 (2021). ✅ done · ⏳ later phase · ➖ not applicable.
 
+## Phase 2 (Vault) — reviewed 28/11/2026
+
+| OWASP | Check | Status | Notes |
+|---|---|---|---|
+| A01 Access control | Every vault, field, pinned and attachment route calls `requireApi` (session + epoch + PIN unlock) | ✅ | e2e: locked session gets 423 on `/api/vault` and `/api/pinned`; a signed-out browser gets 401 on an attachment URL. |
+| | "Ask for PIN" fields need the PIN on every reveal/copy, server-side | ✅ | e2e: API returns `PIN_REQUIRED` without it. Wrong PINs count towards the same 5-try lockout as the lock screen, so reveal can't be used to brute-force the PIN. |
+| A02 Crypto | Secure field values, secure notes, attachment names and per-file keys encrypted (AES-256-GCM, AAD per table/column/row) | ✅ | Unit tests assert no plaintext in stored rows. |
+| | Attachments: per-file random key (envelope), blob bound to its row id via AAD, SHA-256 integrity check | ✅ | Drive only ever sees random `*.bin` names and ciphertext. |
+| | Masking | ✅ | Hint (last 4) only for values ≥ 8 characters and never for "Ask for PIN" fields. |
+| A03 Injection | File type sniffed from bytes; HTML/scripts refused; filenames sanitised; `Content-Disposition` escaped | ✅ | e2e: a script uploaded as `x.pdf` is rejected. Images served with CSP `sandbox` + `nosniff`. |
+| | Spreadsheet formula injection | ✅ | Unchanged: all writes RAW. |
+| A04 Insecure design | Never store card numbers / CVV / OTP | ✅ | Luhn-valid 13–19 digit runs need explicit confirmation; CVV/CVC/OTP labels are refused; PIN/password labels need confirmation. |
+| | Photo privacy | ✅ | Browser re-encodes photos (drops EXIF/GPS, converts HEIC); server strips any remaining JPEG APP1/APP13/COM and PNG text/eXIf chunks. Unit-tested. |
+| A05 Misconfiguration | Secrets responses `Cache-Control: no-store, private`; SW never caches `/api` | ✅ | |
+| A09 Logging | Audit: create/update/delete of records and fields, every reveal and copy (with field label, never the value), denied reveals, file uploads/views/deletes | ✅ | Thumbnails (`?thumb=1`) aren't logged to keep the log readable. |
+| Limits | Uploads ≤ 4 MB checked by `Content-Length`, form size and decoded bytes | ✅ | Vercel's own limit is 4.5 MB. |
+
+### Known limitations / follow-ups
+
+- Clipboard auto-clear is best effort: desktop browsers only, while the tab has focus; iOS doesn't allow it at all (stated in the UI).
+- PDF metadata (author, creation tool) is not stripped.
+- Deleted attachments go to the Drive trash (recoverable for 30 days) and soft-deleted rows stay in the sheet until the Phase 6 purge job.
+
 ## Phase 1 (foundation) — reviewed 27/11/2026
 
 | OWASP | Check | Status | Notes |

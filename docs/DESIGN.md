@@ -1,6 +1,6 @@
 # LifeVault — Design (v2: single user · Next.js · Google Sheets · Vercel)
 
-Status: **Approved** · Phase 1 built · Last updated: 27/11/2026
+Status: **Approved** · Phases 1–2 built · Last updated: 28/11/2026
 
 LifeVault is a personal life-admin assistant: what I need to remember (numbers, documents, purchases), where the proof is (photos, PDFs, receipts), and what I need to do and when (pay, renew, claim). The guiding rule: **the app reduces what I have to remember; it must not become another thing to maintain.**
 
@@ -174,7 +174,7 @@ Next.js route handlers under `/api`, JSON, all requiring a signed-in session **a
 | Area | Endpoints |
 |---|---|
 | Auth | `GET /api/auth/google` (start) · `GET /api/auth/callback/google` · `POST /api/auth/logout[?everywhere=1]` · `POST /api/auth/dev-login` (local only) · `POST /api/lock` · `POST /api/unlock` (PIN; allowed while locked) · `PUT /api/pin` · `POST /api/session/ping` · `GET /api/me` · `GET /api/health` |
-| Vault | `GET/POST /api/vault` · `GET/PUT/DELETE /api/vault/[id]` · `POST /api/vault/[id]/fields` · `PUT/DELETE /api/fields/[id]` · `POST /api/fields/[id]/reveal` (`{pin?}`, audit-logged) · `GET /api/pinned` |
+| Vault | `GET/POST /api/vault` · `GET/PUT/DELETE /api/vault/[id]` · `POST /api/vault/[id]/fields` · `POST /api/vault/[id]/secure-notes` (reveal) · `PUT/DELETE /api/fields/[id]` · `POST /api/fields/[id]/reveal` (`{pin?, purpose: reveal\|copy}`, audit-logged; wrong PINs count towards the 5-try lockout) · `GET /api/pinned` |
 | Files | `POST /api/attachments` (multipart, ≤ 4 MB) · `GET /api/attachments/[id]` (decrypts and streams, `Cache-Control: no-store`) · `DELETE /api/attachments/[id]` |
 | Obligations | `GET/POST /api/obligations` · `GET/PUT/DELETE /api/obligations/[id]` · `GET /api/obligations/[id]/history` · `POST /api/obligations/[id]/status` |
 | Timeline | `GET /api/due?from&to&status` · `GET /api/due/[id]` (includes renewal context) · `POST /api/due/[id]/pay` · `/done` · `/snooze` (`TOMORROW / IN_3_DAYS / NEXT_WEEK / date`) · `/skip` |
@@ -285,7 +285,9 @@ Month-end clamping across all months, leap years (2028, 2100), yearly 29 Feb, ev
 
 ### 5.4 Attachments
 
-- Allowed: JPEG, PNG, WebP, PDF (checked by magic bytes), ≤ 4 MB after compression.
+- Allowed: JPEG, PNG, WebP, PDF (checked by magic bytes), ≤ 4 MB after compression. Unknown types are refused even if the browser claims otherwise.
+- *(Built in Phase 2)* Attachment bytes are served by `GET /api/attachments/[id]` directly, after the session + PIN-unlock checks, instead of separate signed URLs: same security (the cookie is required either way) with one less moving part. Images get `Content-Security-Policy: sandbox`; PDFs get a locked-down CSP without `sandbox`, because Chrome's PDF viewer refuses sandboxed documents.
+- Each stored blob also has a SHA-256 in its row; a mismatch on download is reported as an integrity failure.
 - Photos are re-encoded in the browser through a canvas (≤ 2560 px, ~80 % JPEG), which also **drops EXIF/GPS**. The server re-checks and strips any leftover EXIF before encryption.
 - Downloads only via `/api/attachments/[id]` after session + PIN checks, with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, sanitised `Content-Disposition`.
 
