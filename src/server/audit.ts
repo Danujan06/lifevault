@@ -11,7 +11,19 @@ export type AuditAction =
   | "pin.changed"
   | "pin.unlock"
   | "pin.failed"
-  | "pin.lockout";
+  | "pin.lockout"
+  | "vault.create"
+  | "vault.update"
+  | "vault.delete"
+  | "field.create"
+  | "field.update"
+  | "field.delete"
+  | "secret.reveal"
+  | "secret.copy"
+  | "secret.reveal_denied"
+  | "attachment.upload"
+  | "attachment.view"
+  | "attachment.delete";
 
 export interface AuditContext {
   ip?: string;

@@ -1,0 +1,45 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { audit, auditContextFrom } from "@/server/audit";
+import { requireApi } from "@/server/auth/session";
+import { ApiError, route } from "@/server/http";
+import { vault } from "@/server/vault";
+import { ATTACHMENT_KINDS, MAX_UPLOAD_BYTES } from "@/server/vault/model";
+
+const meta = z.object({
+  ownerType: z.literal("vault_record"),
+  ownerId: z.string().uuid(),
+  kind: z.enum(ATTACHMENT_KINDS).default("DOCUMENT"),
+});
+
+/** multipart/form-data: file, ownerType, ownerId, kind */
+export const POST = route(async (req: NextRequest) => {
+  await requireApi(req);
+  const declared = Number(req.headers.get("content-length") ?? "0");
+  if (declared > MAX_UPLOAD_BYTES + 64 * 1024) throw new ApiError(413, "TOO_LARGE", "Files must be 4 MB or smaller");
+
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    throw new ApiError(400, "BAD_REQUEST", "Expected a file upload");
+  }
+  const file = form.get("file");
+  if (!(file instanceof File)) throw new ApiError(400, "BAD_REQUEST", "No file in the upload");
+  if (file.size > MAX_UPLOAD_BYTES) throw new ApiError(413, "TOO_LARGE", "Files must be 4 MB or smaller");
+  const { ownerType, ownerId, kind } = meta.parse({
+    ownerType: form.get("ownerType"),
+    ownerId: form.get("ownerId"),
+    kind: form.get("kind") ?? undefined,
+  });
+
+  const attachment = await (await vault()).addAttachment({
+    ownerType,
+    ownerId,
+    kind,
+    filename: file.name || "file",
+    bytes: Buffer.from(await file.arrayBuffer()),
+  });
+  await audit("attachment.upload", auditContextFrom(req), { entityType: "attachment", entityId: attachment.id });
+  return NextResponse.json({ attachment }, { status: 201 });
+});

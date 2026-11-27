@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { ConflictError, NotFoundError } from "@/server/store/types";
+import { NeedsConfirmationError, ValidationError } from "@/server/vault/errors";
 
 export type ErrorCode =
   | "UNAUTHENTICATED"
@@ -13,6 +14,9 @@ export type ErrorCode =
   | "CONFLICT"
   | "WRONG_PIN"
   | "SIGNED_OUT"
+  | "NEEDS_CONFIRMATION"
+  | "TOO_LARGE"
+  | "PIN_REQUIRED"
   | "INTERNAL";
 
 export class ApiError extends Error {
@@ -41,7 +45,14 @@ export function route<A extends unknown[]>(fn: (...args: A) => Promise<Response>
       return await fn(...args);
     } catch (err) {
       if (err instanceof ApiError) return jsonError(err.status, err.code, err.message, err.extra);
-      if (err instanceof ZodError) return jsonError(400, "BAD_REQUEST", "Invalid input");
+      if (err instanceof ZodError) {
+        // Zod messages come from our schemas, never from user input, so they're safe to show.
+        const issue = err.issues[0];
+        const field = issue?.path.join(".");
+        return jsonError(400, "BAD_REQUEST", issue ? issue.message : "Invalid input", field ? { field } : {});
+      }
+      if (err instanceof ValidationError) return jsonError(400, "BAD_REQUEST", err.message);
+      if (err instanceof NeedsConfirmationError) return jsonError(422, "NEEDS_CONFIRMATION", err.message, { warnings: err.warnings });
       if (err instanceof NotFoundError) return jsonError(404, "NOT_FOUND", "Not found");
       if (err instanceof ConflictError) return jsonError(409, "CONFLICT", err.message);
       const id = crypto.randomUUID();
