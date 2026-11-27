@@ -1,15 +1,16 @@
 "use client";
 
-import { Lock, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, Menu, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Brand, BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { IdleLock, lockNow } from "./idle-lock";
 import { InstallHint } from "./install-hint";
-import { BOTTOM_NAV_LEFT, BOTTOM_NAV_RIGHT, isActive, SIDEBAR_FOOTER, SIDEBAR_NAV, type NavItem } from "./nav";
+import { backTarget, BOTTOM_NAV_LEFT, BOTTOM_NAV_RIGHT, isActive, MENU_NAV, SIDEBAR_FOOTER, SIDEBAR_NAV, type NavItem } from "./nav";
 import { QuickCapture } from "./quick-capture";
 
 const COLLAPSE_KEY = "lv.sidebar.collapsed";
@@ -18,6 +19,8 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const back = backTarget(pathname);
 
   useEffect(() => {
     // Restores a UI preference from localStorage after hydration (not server-known).
@@ -85,13 +88,33 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Phone top bar */}
+        {/* Phone top bar: back button on inner pages; brand + menu on top-level pages */}
         <header className="bg-background/90 pt-safe sticky top-0 z-30 border-b backdrop-blur md:hidden">
-          <div className="flex h-12 items-center justify-between pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]">
-            <Brand />
-            <Button variant="ghost" size="icon" onClick={() => lockNow(pathname)} aria-label="Lock now">
-              <Lock />
-            </Button>
+          <div className="flex h-12 items-center justify-between gap-2 pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))]">
+            {back ? (
+              <Link href={back.href} className="text-primary flex h-11 min-w-11 items-center pr-3 text-base font-medium" aria-label={`Back to ${back.label}`}>
+                <ChevronLeft className="size-6" />
+                {back.label}
+              </Link>
+            ) : (
+              <Brand className="pl-3" />
+            )}
+            <div className="flex items-center">
+              <Button variant="ghost" size="icon" className="size-11" onClick={() => lockNow(pathname)} aria-label="Lock now">
+                <Lock />
+              </Button>
+              {!back && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={cn("size-11", MENU_NAV.some((m) => isActive(pathname, m.href)) && "text-primary")}
+                  onClick={() => setMenuOpen(true)}
+                  aria-label="Menu"
+                >
+                  <Menu />
+                </Button>
+              )}
+            </div>
           </div>
         </header>
 
@@ -106,7 +129,7 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
         className="bg-background/95 pb-safe pl-safe pr-safe fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur md:hidden"
         aria-label="Main navigation"
       >
-        <div className="grid h-16 grid-cols-6 items-stretch">
+        <div className="grid h-16 grid-cols-5 items-stretch">
           {BOTTOM_NAV_LEFT.map((item) => (
             <BottomLink key={item.href} item={item} active={isActive(pathname, item.href)} />
           ))}
@@ -127,6 +150,31 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
       </nav>
 
       <QuickCapture open={captureOpen} onOpenChange={setCaptureOpen} />
+
+      {/* Phone menu: the pages that don't fit in the bottom bar */}
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetContent side="bottom" className="pb-safe mx-auto max-w-lg rounded-t-2xl">
+          <SheetHeader>
+            <SheetTitle>Menu</SheetTitle>
+          </SheetHeader>
+          <ul className="divide-y px-4 pb-6">
+            {MENU_NAV.map(({ href, label, icon: Icon }) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  onClick={() => setMenuOpen(false)}
+                  aria-current={isActive(pathname, href) ? "page" : undefined}
+                  className={cn("flex h-14 items-center gap-3", isActive(pathname, href) && "text-primary")}
+                >
+                  <Icon className="text-primary size-5" aria-hidden />
+                  <span className="flex-1 font-medium">{label}</span>
+                  <ChevronRight className="text-muted-foreground size-4" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
@@ -140,7 +188,7 @@ function SidebarLink({ item, active, collapsed }: { item: NavItem; active: boole
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex h-9 items-center gap-3 rounded-md px-2.5 text-sm font-medium transition-colors",
-        active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+        active ? "bg-sidebar-accent text-primary" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
       )}
     >
       <Icon className="size-4 shrink-0" />

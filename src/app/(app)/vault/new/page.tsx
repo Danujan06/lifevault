@@ -12,7 +12,7 @@ export default async function NewVaultRecordPage({ searchParams }: PageProps<"/v
   const category = (CATEGORIES as readonly string[]).includes(c) ? (c as Category) : undefined;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Link href="/vault" className="text-muted-foreground inline-flex items-center gap-1 text-sm">
+      <Link href="/vault" className="text-muted-foreground hidden items-center gap-1 text-sm md:inline-flex">
         <ArrowLeft className="size-4" /> Vault
       </Link>
       <h1 className="text-2xl font-semibold tracking-tight">Add a document</h1>

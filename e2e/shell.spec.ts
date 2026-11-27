@@ -12,11 +12,24 @@ test("navigation matches the device: sidebar on desktop, bottom bar on iPhone", 
   if (isMobile) {
     await expect(bottomBar).toBeVisible();
     await expect(sidebar).toBeHidden();
-    await bottomBar.getByRole("link", { name: "More" }).click();
-    await expect(page).toHaveURL(/\/more$/);
-    await page.getByRole("link", { name: "Settings" }).click();
+    // 5 slots with the + exactly in the middle.
+    const slots = bottomBar.locator(":scope > div > *");
+    await expect(slots).toHaveCount(5);
+    await expect(slots.nth(2).getByRole("button", { name: "Quick capture" })).toBeVisible();
+    const navBox = (await bottomBar.boundingBox())!;
+    const plusBox = (await bottomBar.getByRole("button", { name: "Quick capture" }).boundingBox())!;
+    expect(Math.abs(plusBox.x + plusBox.width / 2 - (navBox.x + navBox.width / 2))).toBeLessThan(4);
+
+    // Memos, Calendar and Settings live in the top-bar menu.
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Settings" }).click();
     await expect(page).toHaveURL(/\/settings$/);
-    await expect(bottomBar.getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");
+
+    // Inner pages get a back button that goes one level up.
+    await page.goto("/vault/new");
+    await page.getByRole("link", { name: "Back to Vault" }).click();
+    await expect(page).toHaveURL(/\/vault$/);
+    await expect(page.getByRole("link", { name: /^Back to/ })).toHaveCount(0);
   } else {
     await expect(sidebar).toBeVisible();
     await expect(bottomBar).toBeHidden();
