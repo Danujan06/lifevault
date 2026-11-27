@@ -1,0 +1,25 @@
+"use client";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ThemeProvider } from "next-themes";
+import { useState } from "react";
+import { Toaster } from "@/components/ui/sonner";
+import { ServiceWorkerRegistrar } from "@/components/sw-registrar";
+
+export function Providers({ children, nonce }: { children: React.ReactNode; nonce?: string }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true } },
+      }),
+  );
+  return (
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange nonce={nonce}>
+      <QueryClientProvider client={queryClient}>
+        {children}
+        <Toaster position="top-center" richColors closeButton />
+        <ServiceWorkerRegistrar />
+      </QueryClientProvider>
+    </ThemeProvider>
+  );
+}
