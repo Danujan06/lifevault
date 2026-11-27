@@ -16,7 +16,8 @@
     "icons": "node scripts/gen-icons.mjs",
     "keys:gen": "tsx scripts/keys-gen.ts",
     "google:auth": "tsx scripts/google-auth.ts",
-    "setup:sheets": "tsx scripts/setup-sheets.ts"
+    "setup:sheets": "tsx scripts/setup-sheets.ts",
+    "vercel:env": "node scripts/vercel-env.mjs"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",

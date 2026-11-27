@@ -29,7 +29,15 @@ This creates the project and writes `.vercel/project.json` (git-ignored) contain
 
 ## 2. Add the app's environment variables in Vercel
 
-Vercel → project **lifevault** → **Settings → Environment Variables**. Add these for **Production** (and **Preview** if you want preview URLs to work fully):
+Easiest: run
+
+```powershell
+npm run vercel:env
+```
+
+It generates the secrets (session, cron, master encryption key) and sends them straight to Vercel as Sensitive values for Production and Preview, asks for your own values (press Enter to skip ones you don't have yet), and never replaces a variable that already exists, so run it again after the Google setup. It shows the new master key **once**: put it in your password manager.
+
+Or add them by hand in Vercel → project **lifevault** → **Settings → Environment Variables**, for **Production** and **Preview**:
 
 | Variable | Value |
 |---|---|
