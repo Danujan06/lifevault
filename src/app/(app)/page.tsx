@@ -1,6 +1,9 @@
 import { AlarmClock, CalendarClock, CreditCard, FileText, Pin, ShoppingBag, StickyNote } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ExpiringSoon } from "@/features/vault/expiring-soon";
+import { PinnedChips } from "@/features/vault/pinned-chips";
 import { formatDate, formatLongDay, greeting } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Home" };
@@ -21,10 +24,10 @@ export default function DashboardPage() {
           Nothing due. Bills, renewals and card payments will show here with urgency colours (Phase 3).
         </DashCard>
         <DashCard title="Expiring in 60 days" icon={CalendarClock}>
-          Documents and warranties close to expiry (Phases 2–4).
+          <ExpiringSoon />
         </DashCard>
         <DashCard title="Pinned numbers" icon={Pin}>
-          Pin your TIN or NIC for one-tap copy (Phase 2).
+          <PinnedChips />
         </DashCard>
       </div>
 
@@ -33,13 +36,16 @@ export default function DashboardPage() {
           Quick add
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Link href="/vault/new" className="bg-card hover:border-primary/40 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium">
+            <FileText className="text-primary size-4" aria-hidden />
+            Document
+          </Link>
           {[
-            { label: "Document", icon: FileText },
-            { label: "Payment", icon: CreditCard },
-            { label: "Purchase", icon: ShoppingBag },
-            { label: "Memo", icon: StickyNote },
-          ].map(({ label, icon: Icon }) => (
-            <div key={label} className="bg-card text-muted-foreground flex items-center gap-2 rounded-xl border p-3 text-sm opacity-70">
+            { label: "Payment", icon: CreditCard, phase: 3 },
+            { label: "Purchase", icon: ShoppingBag, phase: 4 },
+            { label: "Memo", icon: StickyNote, phase: 4 },
+          ].map(({ label, icon: Icon, phase }) => (
+            <div key={label} className="bg-card text-muted-foreground flex items-center gap-2 rounded-xl border p-3 text-sm opacity-70" title={`Arrives in Phase ${phase}`}>
               <Icon className="text-primary size-4" aria-hidden />
               {label}
             </div>

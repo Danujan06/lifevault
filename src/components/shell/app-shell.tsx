@@ -96,6 +96,7 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
         </header>
 
         <main className="mx-auto w-full max-w-5xl flex-1 pt-4 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] md:px-8 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pt-8 md:pb-10">
+          <InstallHint />
           {children}
         </main>
       </div>
@@ -125,7 +126,6 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
         </div>
       </nav>
 
-      <InstallHint />
       <QuickCapture open={captureOpen} onOpenChange={setCaptureOpen} />
     </div>
   );

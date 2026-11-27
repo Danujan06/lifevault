@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { resetStore, signInWithPin } from "./helpers";
+import { ready, resetStore, signInWithPin } from "./helpers";
 
 test.beforeEach(async ({ request, baseURL }) => {
   await resetStore(request, baseURL!);
@@ -28,6 +28,7 @@ test("navigation matches the device: sidebar on desktop, bottom bar on iPhone", 
 
 test("quick capture opens from the + button", async ({ page }) => {
   await signInWithPin(page);
+  await ready(page);
   await page.getByRole("button", { name: "Quick capture" }).filter({ visible: true }).first().click();
   await expect(page.getByRole("dialog", { name: "Quick capture" })).toBeVisible();
 });

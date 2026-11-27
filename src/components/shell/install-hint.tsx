@@ -57,7 +57,9 @@ export function InstallHint() {
     <div
       role="dialog"
       aria-label="Install LifeVault"
-      className="bg-card text-card-foreground fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 rounded-xl border p-4 shadow-lg md:right-6 md:bottom-6 md:left-auto md:w-96"
+      // Phones: part of the page flow (top of the content), so it never covers buttons.
+      // Desktop: a small floating card in the corner.
+      className="bg-card text-card-foreground relative mb-4 rounded-xl border p-4 shadow-sm md:fixed md:right-6 md:bottom-6 md:z-50 md:mb-0 md:w-96 md:shadow-lg"
     >
       <button type="button" onClick={dismiss} className="text-muted-foreground absolute top-3 right-3" aria-label="Dismiss">
         <X className="size-4" />

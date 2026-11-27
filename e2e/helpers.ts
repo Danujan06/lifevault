@@ -7,6 +7,16 @@ export async function resetStore(request: APIRequestContext, baseURL: string) {
   expect(res.ok()).toBeTruthy();
 }
 
+/** Waits until React has hydrated the page, so clicks reach their handlers. */
+export async function ready(page: Page) {
+  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
+}
+
+export async function goto(page: Page, url: string) {
+  await page.goto(url);
+  await ready(page);
+}
+
 export async function signIn(page: Page) {
   await page.goto("/login");
   await page.getByRole("button", { name: /dev sign-in/i }).click();
@@ -21,9 +31,11 @@ export async function signInWithPin(page: Page) {
   await page.getByRole("button", { name: /save pin/i }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Good (morning|afternoon|evening)/);
+  await ready(page);
 }
 
 export async function lock(page: Page) {
+  await ready(page);
   await page.getByRole("button", { name: "Lock now" }).filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/\/lock/);
 }

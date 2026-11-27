@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { alert, lock, PIN, resetStore, signIn, signInWithPin } from "./helpers";
+import { alert, goto, lock, PIN, resetStore, signIn, signInWithPin } from "./helpers";
 
 test.beforeEach(async ({ request, baseURL }) => {
   await resetStore(request, baseURL!);
@@ -26,7 +26,7 @@ test("PIN must match and be 4-6 digits", async ({ page }) => {
 
 test("lock now, wrong PIN, then right PIN returns to the page", async ({ page }) => {
   await signInWithPin(page);
-  await page.goto("/settings");
+  await goto(page, "/settings");
   await lock(page);
   await expect(page).toHaveURL(/\/lock\?next=%2Fsettings$/);
 
@@ -64,7 +64,7 @@ test("five wrong PINs sign you out everywhere", async ({ page }) => {
 
 test("sign out everywhere invalidates the session", async ({ page }) => {
   await signInWithPin(page);
-  await page.goto("/settings");
+  await goto(page, "/settings");
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: /sign out everywhere/i }).click();
   await expect(page).toHaveURL(/\/login/);
@@ -74,7 +74,7 @@ test("sign out everywhere invalidates the session", async ({ page }) => {
 
 test("PIN can be changed from Settings", async ({ page }) => {
   await signInWithPin(page);
-  await page.goto("/settings");
+  await goto(page, "/settings");
   await page.getByLabel("Current PIN").fill(PIN);
   await page.getByLabel("New PIN").fill("135790");
   await page.getByRole("button", { name: "Change PIN" }).click();
