@@ -28,7 +28,13 @@ const F = "secure_fields";
 const A = "attachments";
 export const OWNER_VAULT = "vault_record";
 /** Which table each attachment owner type lives in. */
-const OWNER_TABLES: Record<string, string> = { vault_record: R, payment: "payments" };
+export const OWNER_TABLES: Record<string, string> = {
+  vault_record: R,
+  payment: "payments",
+  invoice: "invoices",
+  purchase_item: "purchase_items",
+  memo: "memos",
+};
 
 const bool = (v: string) => v === "true";
 const list = (v: string) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : []);
@@ -52,6 +58,17 @@ export function safeFilename(name: string, ext: string): string {
     .trim()
     .slice(0, 80);
   return `${base || "file"}.${ext}`;
+}
+
+/** Soft-deletes every attachment of the given owners and trashes their blobs. Returns the attachment ids. */
+export async function removeOwnedAttachments(store: Store, blobs: BlobStore, ownerType: string, ownerIds: string[], rows?: StoredRow[]): Promise<string[]> {
+  const ids = new Set(ownerIds);
+  const mine = (rows ?? (await store.list(A))).filter((a) => !a.deleted_at && a.owner_type === ownerType && ids.has(a.owner_id));
+  for (const a of mine) {
+    await store.softDelete(A, a.id);
+    await blobs.remove(a.blob_id).catch(() => undefined);
+  }
+  return mine.map((a) => a.id);
 }
 
 export interface VaultDeps {
@@ -215,10 +232,7 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
       await requireRecord(id);
       const t = await store.batchList([F, A]);
       for (const f of t[F].filter((x) => x.record_id === id)) await store.softDelete(F, f.id);
-      for (const a of t[A].filter((x) => x.owner_type === OWNER_VAULT && x.owner_id === id)) {
-        await store.softDelete(A, a.id);
-        await blobs.remove(a.blob_id).catch(() => undefined);
-      }
+      await removeOwnedAttachments(store, blobs, OWNER_VAULT, [id], t[A]);
       await store.softDelete(R, id);
     },
 
@@ -323,6 +337,14 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
     async listAttachments(ownerType: string, ownerIds: string[]): Promise<AttachmentDTO[]> {
       const ids = new Set(ownerIds);
       return (await store.list(A)).filter((a) => a.owner_type === ownerType && ids.has(a.owner_id)).map(toAttachmentDTO);
+    },
+
+    /** Like listAttachments, keeping each file's owner id (e.g. warranty cards per item). */
+    async listAttachmentsWithOwner(ownerType: string, ownerIds: string[]): Promise<{ ownerId: string; attachment: AttachmentDTO }[]> {
+      const ids = new Set(ownerIds);
+      return (await store.list(A))
+        .filter((a) => a.owner_type === ownerType && ids.has(a.owner_id))
+        .map((a) => ({ ownerId: a.owner_id, attachment: toAttachmentDTO(a) }));
     },
 
     async getAttachment(id: string): Promise<{ meta: AttachmentDTO; bytes: Buffer }> {

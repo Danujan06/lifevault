@@ -31,7 +31,15 @@ export type AuditAction =
   | "due.done"
   | "due.skip"
   | "due.snooze"
-  | "due.reopen";
+  | "due.reopen"
+  | "invoice.create"
+  | "invoice.update"
+  | "invoice.delete"
+  | "item.claim"
+  | "item.unclaim"
+  | "memo.create"
+  | "memo.update"
+  | "memo.delete";
 
 export interface AuditContext {
   ip?: string;

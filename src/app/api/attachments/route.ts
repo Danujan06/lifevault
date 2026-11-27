@@ -6,13 +6,15 @@ import { ApiError, route } from "@/server/http";
 import { vault } from "@/server/vault";
 import { ATTACHMENT_KINDS, MAX_UPLOAD_BYTES } from "@/server/vault/model";
 
+const OWNER_TYPES = ["vault_record", "payment", "invoice", "purchase_item", "memo"] as const;
+
 const meta = z.object({
-  ownerType: z.enum(["vault_record", "payment"]),
+  ownerType: z.enum(OWNER_TYPES),
   ownerId: z.string().uuid(),
   kind: z.enum(ATTACHMENT_KINDS).default("DOCUMENT"),
 });
 
-const listQuery = z.object({ ownerType: z.enum(["vault_record", "payment"]), ownerId: z.string().uuid() });
+const listQuery = z.object({ ownerType: z.enum(OWNER_TYPES), ownerId: z.string().uuid() });
 
 /** GET ?ownerType=payment&ownerId=<id> -> that owner's attachments (metadata only). */
 export const GET = route(async (req: NextRequest) => {
