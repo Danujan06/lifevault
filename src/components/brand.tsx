@@ -1,13 +1,12 @@
 import { cn } from "@/lib/utils";
 
-/** App mark: a rounded vault door. Pure SVG so it works offline and in every theme. */
+/** App mark: a white keyhole on an indigo tile. Same drawing as the app icons (scripts/gen-icons.mjs). */
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" aria-hidden="true" className={cn("size-8", className)}>
-      <rect width="64" height="64" rx="16" className="fill-primary" />
-      <circle cx="32" cy="32" r="17" fill="none" strokeWidth="4" className="stroke-primary-foreground" />
-      <circle cx="32" cy="32" r="5" className="fill-primary-foreground" />
-      <path d="M32 15v8M32 41v8M15 32h8M41 32h8" strokeWidth="4" strokeLinecap="round" className="stroke-primary-foreground" />
+    <svg viewBox="0 0 100 100" aria-hidden="true" className={cn("size-8 shrink-0", className)}>
+      <rect width="100" height="100" rx="23" fill="#3B47C4" />
+      <circle cx="50" cy="42" r="13" fill="#fff" />
+      <path d="M44 50 L40 72 Q40 75 43 75 L57 75 Q60 75 60 72 L56 50 Z" fill="#fff" />
     </svg>
   );
 }

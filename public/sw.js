@@ -4,7 +4,7 @@
  * - Navigations go to the network; if offline, the /offline page is shown.
  * Push handling arrives in Phase 5.
  */
-const VERSION = "lv-shell-v1";
+const VERSION = "lv-shell-v2";
 const SHELL = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
