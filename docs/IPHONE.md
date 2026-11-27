@@ -1,0 +1,30 @@
+# LifeVault on iPhone
+
+LifeVault is a web app (PWA). On iPhone it runs in Safari or, better, as a Home Screen app that opens full screen like a native app.
+
+## Install
+
+1. Open your LifeVault URL (e.g. `https://<your-project>.vercel.app`) in **Safari**. (Chrome on iPhone can't install web apps with notifications.)
+2. Sign in with Google and set your PIN.
+3. Tap **Share** (the square with an arrow) → scroll → **Add to Home Screen** → **Add**.
+4. Open LifeVault from the Home Screen icon. You'll need to sign in once more: the Home Screen app keeps its own cookies, separate from Safari.
+
+## What to expect
+
+- **Locking:** the app locks after 5 minutes without use, and when you come back to it after more than 30 seconds in the app switcher or background. Unlock with your PIN. Five wrong PINs sign you out completely.
+- **Offline:** nothing is stored on the phone. Without a connection you'll see an "You're offline" screen.
+- **Copying numbers (Phase 2):** copied values stay on the clipboard until you copy something else; iOS doesn't let web apps clear it later.
+- **Notifications (Phase 5):** only work in the Home Screen app (iOS 16.4 or later), after you tap "Enable notifications" in Settings. Plain Safari tabs can't receive web push.
+
+## Testing during development
+
+Your PC's `http://localhost:3000` isn't reachable from the phone. Use the Vercel deployment (preview or production) to test on the iPhone; every push to GitHub creates one.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Google sign-in page opens and doesn't come back | Close the Home Screen app fully (swipe up in the app switcher) and open it again. If it persists, sign in once in Safari first. |
+| Layout hidden behind the notch / home bar | Report it: the app should respect safe areas. Include iPhone model and iOS version. |
+| Text fields zoom in when tapped | Report it: all fields should be at least 16px. |
+| Stuck on an old version | Close the app fully and reopen; the update is picked up on the next launch. |
