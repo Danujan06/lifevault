@@ -2,6 +2,7 @@
 
 import { KeyRound } from "lucide-react";
 import { useEffect, useState } from "react";
+import { RequiredMark } from "@/components/form-bits";
 import { PinInput } from "@/components/pin-input";
 import { Button } from "@/components/ui/button";
 import { api, ApiRequestError } from "@/lib/api";
@@ -49,12 +50,14 @@ export function SetupPinForm() {
         <div className="space-y-2">
           <label htmlFor="pin" className="text-sm font-medium">
             New PIN (4–6 digits)
+            <RequiredMark />
           </label>
           <PinInput id="pin" name="pin" autoFocus />
         </div>
         <div className="space-y-2">
           <label htmlFor="confirm" className="text-sm font-medium">
             Repeat PIN
+            <RequiredMark />
           </label>
           <PinInput id="confirm" name="confirm" />
         </div>

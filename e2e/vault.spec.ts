@@ -12,13 +12,23 @@ test.beforeEach(async ({ request, baseURL }) => {
   await resetStore(request, baseURL!);
 });
 
+const COMMON = ["NIC No.", "Passport No.", "Licence No.", "TIN", "Policy No."];
+
+/** Picks a common label, or "Custom label…" and types it. */
+async function pickLabel(page: Page, name: string, label: string) {
+  const select = page.getByRole("combobox", { name, exact: true });
+  if (COMMON.includes(label)) return select.selectOption(label);
+  await select.selectOption({ label: "Custom label…" });
+  await page.getByLabel(`${name}, custom`).fill(label);
+}
+
 async function createRecord(page: Page, opts: { title: string; label?: string; value?: string; pinned?: boolean; notes?: string }) {
   await goto(page, "/vault/new");
   await page.getByLabel("Title").fill(opts.title);
   await page.getByLabel("Issuer / provider").fill("IRD");
   if (opts.notes) await page.getByLabel("Notes", { exact: true }).fill(opts.notes);
   if (opts.label) {
-    await page.getByLabel("Field 1 label").fill(opts.label);
+    await pickLabel(page, "Field 1 label", opts.label);
     await page.getByLabel("Field 1 value").fill(opts.value ?? "");
     if (opts.pinned) await page.getByText("Pin to Home").first().click();
   }
@@ -68,8 +78,8 @@ test("a field marked 'ask for PIN' needs the PIN every time", async ({ page }) =
   await signInWithPin(page);
   await createRecord(page, { title: "Passport" });
   await page.getByRole("button", { name: "Add a secure number" }).click();
-  await page.getByLabel("Label").fill("Passport No.");
-  await page.getByLabel("Value").fill("N1234567");
+  await pickLabel(page, "Label", "Passport No.");
+  await page.getByLabel("Value", { exact: true }).fill("N1234567");
   await page.getByText("Ask for PIN every time").click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByTestId("secure-field")).toContainText("••••••");
@@ -107,8 +117,8 @@ test("card numbers need confirmation; CVVs are refused", async ({ page }) => {
   await expect(page).toHaveURL(/\/vault\/[0-9a-f-]{36}$/);
 
   await page.getByRole("button", { name: "Add a secure number" }).click();
-  await page.getByLabel("Label").fill("CVV");
-  await page.getByLabel("Value").fill("123");
+  await pickLabel(page, "Label", "CVV");
+  await page.getByLabel("Value", { exact: true }).fill("123");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(/never save CVVs/)).toBeVisible();
   await expect(page.getByTestId("secure-field")).toHaveCount(0);
@@ -175,4 +185,27 @@ test("locked sessions can't read the vault API", async ({ page }) => {
   await page.request.post("/api/lock", { headers: { origin: new URL(page.url()).origin } });
   expect((await page.request.get("/api/vault")).status()).toBe(423);
   expect((await page.request.get("/api/pinned")).status()).toBe(423);
+});
+
+test("required fields are marked and explained when missing", async ({ page }) => {
+  await signInWithPin(page);
+  await goto(page, "/vault/new");
+  await expect(page.getByText("Required").first()).toBeVisible();
+  await page.getByLabel("Field 1 value").fill("123456789"); // value without a label
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Enter a title")).toBeVisible();
+  await expect(page.getByText("Choose or type a label")).toBeVisible();
+  await expect(page.getByLabel("Title")).toHaveAttribute("aria-invalid", "true");
+  await expect(page).toHaveURL(/\/vault\/new$/);
+
+  await page.getByLabel("Title").fill("Income tax");
+  await expect(page.getByText("Enter a title")).toHaveCount(0);
+});
+
+test("a secure number can have a custom label", async ({ page }) => {
+  await signInWithPin(page);
+  await createRecord(page, { title: "Medical card", label: "Blood group", value: "O+ positive" });
+  await expect(page.getByTestId("secure-field")).toContainText("Blood group");
+  await page.getByRole("button", { name: "Show Blood group" }).click();
+  await expect(page.getByTestId("secure-field")).toContainText("O+ positive");
 });

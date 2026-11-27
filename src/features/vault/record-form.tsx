@@ -5,19 +5,19 @@ import { FileText, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { FieldError, RequiredLegend, RequiredMark, selectClass } from "@/components/form-bits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { api } from "@/lib/api";
-import { CATEGORIES, CATEGORY_META, FIELD_SUGGESTIONS, type Category } from "@/lib/vault-meta";
+import { api, ApiRequestError } from "@/lib/api";
+import { CATEGORIES, CATEGORY_META, type Category } from "@/lib/vault-meta";
 import { errorMessage, vaultKeys, withConfirmation, type VaultRecordDTO } from "./api";
 import { DropZone, FilePickers, useUploader } from "./attachments";
 import { useWarningConfirm } from "./dialogs";
+import { LabelPicker } from "./label-picker";
 
-const selectClass =
-  "border-input bg-background focus-visible:ring-ring/50 h-11 w-full rounded-md border px-3 text-base outline-none focus-visible:ring-[3px] md:h-9 md:text-sm";
 const checkClass = "accent-primary size-4";
 
 interface Props {
@@ -35,6 +35,13 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
   const [fieldRows, setFieldRows] = useState<number[]>(mode === "create" ? [0] : []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const clearError = (key: string) =>
+    setErrors((e) => (e[key] ? Object.fromEntries(Object.entries(e).filter(([k]) => k !== key)) : e));
+  const inv = (key: string) => ({
+    "aria-invalid": errors[key] ? true : undefined,
+    "aria-describedby": errors[key] ? `${key}-error` : undefined,
+  });
   const [ready, setReady] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setReady(true), []);
@@ -67,8 +74,28 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
         requirePin: f.get(`field-${i}-requirePin`) === "on",
         pinned: f.get(`field-${i}-pinned`) === "on",
       }))
-      .filter((x) => x.label || x.value);
-    if (fields.some((x) => !x.label || !x.value)) return setError("Each secure field needs both a label and a value.");
+      .map((x, idx) => ({ ...x, row: fieldRows[idx] }));
+
+    // Validate before sending, so every problem is shown next to its field.
+    const found: Record<string, string> = {};
+    if (!recordBody.title) found.title = "Enter a title";
+    if (recordBody.issueDate && recordBody.expiryDate && recordBody.expiryDate < recordBody.issueDate) {
+      found.expiryDate = "Expiry date is before the issue date";
+    }
+    for (const x of fields) {
+      if (!x.label && !x.value) continue; // an untouched row is fine
+      if (!x.label) found[`field-${x.row}-label`] = "Choose or type a label";
+      if (!x.value) found[`field-${x.row}-value`] = "Enter the value";
+    }
+    setErrors(found);
+    if (Object.keys(found).length) {
+      setError(null);
+      document.getElementById(Object.keys(found)[0])?.focus();
+      return;
+    }
+    const filledFields = fields
+      .filter((x) => x.label && x.value)
+      .map((x) => ({ label: x.label, value: x.value, requirePin: x.requirePin, pinned: x.pinned }));
 
     setBusy(true);
     setError(null);
@@ -78,7 +105,7 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
           (ack) =>
             api<{ record: VaultRecordDTO }>("/api/vault", {
               method: "POST",
-              body: { record: { ...recordBody, acknowledgeWarnings: ack }, fields },
+              body: { record: { ...recordBody, acknowledgeWarnings: ack }, fields: filledFields },
             }),
           confirm,
         );
@@ -102,7 +129,14 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
         router.push(`/vault/${record.id}`);
       }
     } catch (err) {
-      setError(errorMessage(err));
+      // Server-side validation names the field (e.g. "record.title"); show it in place.
+      const field = err instanceof ApiRequestError && typeof err.extra.field === "string" ? err.extra.field.replace(/^record\./, "") : null;
+      if (field && document.getElementById(field)) {
+        setErrors({ [field]: errorMessage(err) });
+        document.getElementById(field)?.focus();
+      } else {
+        setError(errorMessage(err));
+      }
     } finally {
       setBusy(false);
     }
@@ -139,6 +173,7 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
 
       <Card>
         <CardContent className="grid gap-4 sm:grid-cols-2">
+          <RequiredLegend className="sm:col-span-2" />
           <div className="space-y-2">
             <Label htmlFor="category">Category</Label>
             <select id="category" name="category" defaultValue={record?.category ?? defaultCategory ?? "IDENTITY"} className={selectClass}>
@@ -150,8 +185,22 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="title">Title</Label>
-            <Input id="title" name="title" required maxLength={120} defaultValue={record?.title} placeholder="e.g. Driving licence" className="h-11 md:h-9" />
+            <Label htmlFor="title">
+              Title
+              <RequiredMark />
+            </Label>
+            <Input
+              id="title"
+              name="title"
+              aria-required="true"
+              maxLength={120}
+              defaultValue={record?.title}
+              placeholder="e.g. Driving licence"
+              className="h-11 md:h-9"
+              onChange={() => clearError("title")}
+              {...inv("title")}
+            />
+            <FieldError id="title-error" message={errors.title} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="issuer">Issuer / provider</Label>
@@ -167,7 +216,16 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="expiryDate">Expiry date</Label>
-            <Input id="expiryDate" name="expiryDate" type="date" defaultValue={record?.expiryDate} className="h-11 md:h-9" />
+            <Input
+              id="expiryDate"
+              name="expiryDate"
+              type="date"
+              defaultValue={record?.expiryDate}
+              className="h-11 md:h-9"
+              onChange={() => clearError("expiryDate")}
+              {...inv("expiryDate")}
+            />
+            <FieldError id="expiryDate-error" message={errors.expiryDate} />
             <p className="text-muted-foreground text-xs">Reminders before expiry arrive in Phase 3.</p>
           </div>
           <div className="space-y-2 sm:col-span-2">
@@ -199,19 +257,53 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Secure numbers</CardTitle>
-            <CardDescription>Encrypted and masked, e.g. NIC No., Policy No., TIN. Never store full card numbers, CVVs, PINs or OTPs.</CardDescription>
+            <CardDescription>Optional. Encrypted and masked. Pick a common label, or &quot;Custom label…&quot; to name it yourself. Never store full card numbers, CVVs, PINs or OTPs.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <datalist id="field-suggestions">
-              {FIELD_SUGGESTIONS.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
             {fieldRows.map((i, idx) => (
-              <div key={i} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_1.4fr_auto]" data-testid="field-row">
-                <Input name={`field-${i}-label`} list="field-suggestions" maxLength={60} placeholder="Label (e.g. TIN)" aria-label={`Field ${idx + 1} label`} className="h-11 md:h-9" />
-                <Input name={`field-${i}-value`} maxLength={500} placeholder="Value" autoComplete="off" aria-label={`Field ${idx + 1} value`} className="h-11 font-mono md:h-9" />
-                <Button type="button" variant="ghost" size="icon" className="size-11 md:size-9" aria-label="Remove field" onClick={() => setFieldRows((r) => r.filter((x) => x !== i))}>
+              <div key={i} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1.4fr_auto]" data-testid="field-row">
+                <div className="space-y-1">
+                  <Label htmlFor={`field-${i}-label`} className="text-xs">
+                    Label
+                    <RequiredMark />
+                  </Label>
+                  <LabelPicker
+                    id={`field-${i}-label`}
+                    name={`field-${i}-label`}
+                    ariaLabel={`Field ${idx + 1} label`}
+                    invalid={Boolean(errors[`field-${i}-label`])}
+                    describedBy={errors[`field-${i}-label`] ? `field-${i}-label-error` : undefined}
+                    onEdit={() => clearError(`field-${i}-label`)}
+                  />
+                  <FieldError id={`field-${i}-label-error`} message={errors[`field-${i}-label`]} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`field-${i}-value`} className="text-xs">
+                    Value
+                    <RequiredMark />
+                  </Label>
+                  <Input
+                    id={`field-${i}-value`}
+                    name={`field-${i}-value`}
+                    maxLength={500}
+                    placeholder="The number or code"
+                    autoComplete="off"
+                    aria-label={`Field ${idx + 1} value`}
+                    aria-required="true"
+                    className="h-11 font-mono md:h-9"
+                    onChange={() => clearError(`field-${i}-value`)}
+                    {...inv(`field-${i}-value`)}
+                  />
+                  <FieldError id={`field-${i}-value-error`} message={errors[`field-${i}-value`]} />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-11 self-end md:size-9"
+                  aria-label="Remove field"
+                  onClick={() => setFieldRows((r) => r.filter((x) => x !== i))}
+                >
                   <X />
                 </Button>
                 <div className="flex flex-wrap gap-4 text-sm sm:col-span-3">

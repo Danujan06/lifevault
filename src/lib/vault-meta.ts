@@ -28,4 +28,16 @@ export const CATEGORY_META: Record<Category, { label: string; icon: LucideIcon; 
 };
 
 /** Common labels offered as suggestions when adding a secure field. */
-export const FIELD_SUGGESTIONS = ["NIC No.", "Passport No.", "Licence No.", "TIN", "Policy No.", "Account No.", "Vehicle No.", "Member ID"];
+export const FIELD_SUGGESTIONS = [
+  "NIC No.",
+  "Passport No.",
+  "Licence No.",
+  "TIN",
+  "Policy No.",
+  "Account No.",
+  "Card (last 4 digits)",
+  "Vehicle No.",
+  "Member ID",
+  "Customer ID",
+  "Reference No.",
+];

@@ -9,14 +9,17 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FieldError, RequiredLegend, RequiredMark } from "@/components/form-bits";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { formatIsoDate } from "@/lib/format";
-import { CATEGORY_META, FIELD_SUGGESTIONS } from "@/lib/vault-meta";
+import { CATEGORY_META } from "@/lib/vault-meta";
 import { errorMessage, useVaultRecord, vaultKeys, withConfirmation } from "./api";
 import { AttachmentGrid } from "./attachments";
 import { useWarningConfirm } from "./dialogs";
 import { ExpiryBadge } from "./expiry-badge";
+import { LabelPicker } from "./label-picker";
 import { SecureFieldRow } from "./secure-field-row";
 
 export function RecordDetail({ id }: { id: string }) {
@@ -54,7 +57,7 @@ export function RecordDetail({ id }: { id: string }) {
 
   return (
     <div className="space-y-4">
-      <Link href="/vault" className="text-muted-foreground inline-flex items-center gap-1 text-sm">
+      <Link href="/vault" className="text-muted-foreground hidden items-center gap-1 text-sm md:inline-flex">
         <ArrowLeft className="size-4" /> Vault
       </Link>
 
@@ -184,6 +187,8 @@ function AddFieldForm({ recordId }: { recordId: string }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<{ label?: string; value?: string }>({});
+  const [formKey, setFormKey] = useState(0);
   const { confirm, element } = useWarningConfirm();
 
   if (!open) {
@@ -197,18 +202,27 @@ function AddFieldForm({ recordId }: { recordId: string }) {
 
   return (
     <form
+      key={formKey}
       className="mt-3 space-y-3 rounded-lg border p-3"
+      noValidate
       onSubmit={async (e) => {
         e.preventDefault();
-        const formEl = e.currentTarget;
-        const f = new FormData(formEl);
+        const f = new FormData(e.currentTarget);
         const body = {
           label: String(f.get("label") ?? "").trim(),
           value: String(f.get("value") ?? "").trim(),
           pinned: f.get("pinned") === "on",
           requirePin: f.get("requirePin") === "on",
         };
-        if (!body.label || !body.value) return toast.error("Add both a label and a value");
+        const found = {
+          label: body.label ? undefined : "Choose or type a label",
+          value: body.value ? undefined : "Enter the value",
+        };
+        setErrors(found);
+        if (found.label || found.value) {
+          document.getElementById(found.label ? "new-field-label" : "new-field-value")?.focus();
+          return;
+        }
         setBusy(true);
         try {
           const res = await withConfirmation(
@@ -218,7 +232,7 @@ function AddFieldForm({ recordId }: { recordId: string }) {
           if (res) {
             await qc.invalidateQueries({ queryKey: vaultKeys.all });
             toast.success(`${body.label} saved`);
-            formEl.reset();
+            setFormKey((k) => k + 1);
             setOpen(false);
           }
         } catch (err) {
@@ -228,14 +242,43 @@ function AddFieldForm({ recordId }: { recordId: string }) {
         }
       }}
     >
-      <datalist id="add-field-suggestions">
-        {FIELD_SUGGESTIONS.map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Input name="label" list="add-field-suggestions" placeholder="Label (e.g. TIN)" aria-label="Label" maxLength={60} autoFocus className="h-11 md:h-9" />
-        <Input name="value" placeholder="Value" aria-label="Value" maxLength={500} autoComplete="off" className="h-11 font-mono md:h-9" />
+      <RequiredLegend />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor="new-field-label" className="text-xs">
+            Label
+            <RequiredMark />
+          </Label>
+          <LabelPicker
+            id="new-field-label"
+            name="label"
+            ariaLabel="Label"
+            invalid={Boolean(errors.label)}
+            describedBy={errors.label ? "new-field-label-error" : undefined}
+            onEdit={() => setErrors((e) => ({ ...e, label: undefined }))}
+          />
+          <FieldError id="new-field-label-error" message={errors.label} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="new-field-value" className="text-xs">
+            Value
+            <RequiredMark />
+          </Label>
+          <Input
+            id="new-field-value"
+            name="value"
+            placeholder="The number or code"
+            aria-label="Value"
+            aria-required="true"
+            aria-invalid={errors.value ? true : undefined}
+            aria-describedby={errors.value ? "new-field-value-error" : undefined}
+            maxLength={500}
+            autoComplete="off"
+            className="h-11 font-mono md:h-9"
+            onChange={() => setErrors((e) => ({ ...e, value: undefined }))}
+          />
+          <FieldError id="new-field-value-error" message={errors.value} />
+        </div>
       </div>
       <div className="flex flex-wrap gap-4 text-sm">
         <label className="flex items-center gap-2">
@@ -249,7 +292,7 @@ function AddFieldForm({ recordId }: { recordId: string }) {
         <Button type="submit" size="sm" disabled={busy}>
           {busy ? "Saving…" : "Save"}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+        <Button type="button" size="sm" variant="ghost" onClick={() => (setErrors({}), setOpen(false))}>
           Cancel
         </Button>
       </div>

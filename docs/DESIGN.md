@@ -326,13 +326,15 @@ OWASP Top 10 checklist for the new surface (every route checks session + PIN, in
   - Google sign-in works inside the Home Screen app (it opens Google's page in-app and returns); this is checked in Phase 1.
 - **Routes:** `/` dashboard · `/vault`, `/vault/[id]` · `/payments`, `/payments/[id]` · `/purchases`, `/purchases/[id]` · `/memos` · `/calendar` · `/due/[id]` (deep-link target, renewal view) · `/search` · `/settings` (PIN, notifications, ICS, devices, export, data issues, audit) · `/lock` · `/login`.
 - **Desktop:** collapsible sidebar, tables with sorting/filters, drag-and-drop upload anywhere on a record, `Ctrl+K` command palette (search + quick add), keyboard-friendly forms.
-- **iPhone / narrow screens:** bottom nav Home · Vault · [+] · Payments · Purchases, with *More* in a sheet.
+- **iPhone / narrow screens:** 5-slot bottom bar Home · Vault · **[+]** · Payments · Purchases, with the + exactly in the middle. The top bar shows the brand, Lock and a ☰ menu (Memos, Calendar, Settings) on top-level pages, and a **back button named after its destination** ("‹ Vault") on inner pages, since a Home Screen app has no browser back button.
 - **Quick Capture (+ / `Ctrl+K → New`):** 1) drop/choose a file (or skip) → 2) pick type (Document · Purchase · Payment · Memo) → 3) minimal form (title + one date + amount when relevant). Upload runs while I type.
 - **SecureField UX:** masked `•••• 4821`; click → reveal for 30 s with a countdown; copy → toast "Copied" → clipboard cleared after 60 s where the browser allows; PIN prompt for `require_pin` fields.
 - **Dashboard:** 1) Overdue + next 14 days with urgency badges and Pay · Done · Snooze buttons; 2) expiring in the next 60 days (documents + warranties); 3) pinned quick-copy chips; 4) quick-add row.
 - **Purchases:** Active / Expired filter, warranty progress bar, year filter for "what did I buy in 2026".
 - **Notifications setup (Phase 5):** detects the device. On iPhone in plain Safari it shows the Share → Add to Home Screen walkthrough first; in the Home Screen app (or Edge/Chrome on Windows) it shows "Enable notifications" (must be a tap) and "Send test notification".
 - **Install hint (Phase 1):** a dismissible banner on iPhone Safari explaining Add to Home Screen, and the browser's own install button on Windows.
+- **Look:** indigo `#3B47C4` primary with amber `#F59E0B` for "due soon", neutral greys; app icon is a white keyhole on an indigo tile (`scripts/gen-icons.mjs`).
+- **Forms:** required fields carry a red `*` (with a "* Required" note); missing or invalid fields get a red outline and a message under the field, and focus jumps to the first one. Secure-number labels are picked from a list of common ones or typed via "Custom label…".
 - Light/dark mode (system default + manual), WCAG AA contrast, route-level code splitting.
 
 ---

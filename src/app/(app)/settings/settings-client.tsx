@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { RequiredMark } from "@/components/form-bits";
 import { PinInput } from "@/components/pin-input";
 import { lockNow } from "@/components/shell/idle-lock";
 import { isIos, isStandalone } from "@/components/shell/install-hint";
@@ -161,11 +162,17 @@ function PinCard({ idleMinutes }: { idleMinutes: number }) {
       <CardContent>
         <form onSubmit={save} method="post" className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <div className="space-y-2">
-            <Label htmlFor="current-pin">Current PIN</Label>
+            <Label htmlFor="current-pin">
+              Current PIN
+              <RequiredMark />
+            </Label>
             <PinInput id="current-pin" name="currentPin" className="h-11 text-lg" />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="new-pin">New PIN</Label>
+            <Label htmlFor="new-pin">
+              New PIN
+              <RequiredMark />
+            </Label>
             <PinInput id="new-pin" name="pin" className="h-11 text-lg" />
           </div>
           <Button type="submit" className="h-11" disabled={!ready || busy}>
