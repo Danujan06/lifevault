@@ -35,10 +35,15 @@ export function revealField(id: string, purpose: "reveal" | "copy", pin?: string
   return api<{ value: string }>(`/api/fields/${id}/reveal`, { method: "POST", body: { purpose, pin } }).then((r) => r.value);
 }
 
-export async function uploadAttachment(file: File, ownerId: string, kind = "DOCUMENT"): Promise<AttachmentDTO> {
+export async function uploadAttachment(
+  file: File,
+  ownerId: string,
+  kind = "DOCUMENT",
+  ownerType: "vault_record" | "payment" = "vault_record",
+): Promise<AttachmentDTO> {
   const form = new FormData();
   form.set("file", file);
-  form.set("ownerType", "vault_record");
+  form.set("ownerType", ownerType);
   form.set("ownerId", ownerId);
   form.set("kind", kind);
   const res = await fetch("/api/attachments", { method: "POST", body: form, credentials: "same-origin" });

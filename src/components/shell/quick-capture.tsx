@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 
 const OPTIONS = [
   { label: "Document", hint: "ID, policy, licence…", icon: FileText, href: "/vault/new", phase: 2 },
-  { label: "Payment", hint: "Bill, loan, card, renewal", icon: CreditCard, href: null, phase: 3 },
+  { label: "Payment", hint: "Bill, loan, card, renewal", icon: CreditCard, href: "/payments/new", phase: 3 },
   { label: "Purchase", hint: "Receipt and warranty", icon: ShoppingBag, href: null, phase: 4 },
   { label: "Memo", hint: "Anything else, with a date", icon: StickyNote, href: null, phase: 4 },
 ];

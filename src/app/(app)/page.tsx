@@ -2,6 +2,7 @@ import { AlarmClock, CalendarClock, CreditCard, FileText, Pin, ShoppingBag, Stic
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AttentionList } from "@/features/payments/attention-list";
 import { ExpiringSoon } from "@/features/vault/expiring-soon";
 import { PinnedChips } from "@/features/vault/pinned-chips";
 import { formatDate, formatLongDay, greeting } from "@/lib/format";
@@ -20,8 +21,8 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <DashCard title="Overdue & due in 14 days" icon={AlarmClock} className="lg:col-span-2">
-          Nothing due. Bills, renewals and card payments will show here with urgency colours (Phase 3).
+        <DashCard title="Overdue & due in 14 days" icon={AlarmClock} className="lg:col-span-2" plain>
+          <AttentionList />
         </DashCard>
         <DashCard title="Expiring in 60 days" icon={CalendarClock}>
           <ExpiringSoon />
@@ -40,8 +41,11 @@ export default function DashboardPage() {
             <FileText className="text-primary size-4" aria-hidden />
             Document
           </Link>
+          <Link href="/payments/new" className="bg-card hover:border-primary/40 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium">
+            <CreditCard className="text-primary size-4" aria-hidden />
+            Payment
+          </Link>
           {[
-            { label: "Payment", icon: CreditCard, phase: 3 },
             { label: "Purchase", icon: ShoppingBag, phase: 4 },
             { label: "Memo", icon: StickyNote, phase: 4 },
           ].map(({ label, icon: Icon, phase }) => (
@@ -61,11 +65,14 @@ function DashCard({
   icon: Icon,
   children,
   className,
+  plain,
 }: {
   title: string;
   icon: React.ComponentType<{ className?: string }>;
   children: React.ReactNode;
   className?: string;
+  /** Don't mute the text (for lists with their own styling). */
+  plain?: boolean;
 }) {
   return (
     <Card className={className}>
@@ -75,7 +82,7 @@ function DashCard({
           {title}
         </CardTitle>
       </CardHeader>
-      <CardContent className="text-muted-foreground text-sm">{children}</CardContent>
+      <CardContent className={plain ? "text-sm" : "text-muted-foreground text-sm"}>{children}</CardContent>
     </Card>
   );
 }

@@ -70,7 +70,9 @@ export function DropZone({ onFiles, children, className }: { onFiles: (files: Fi
 }
 
 /** Prepares (compress/convert) and uploads files one by one. */
-export function useUploader(ownerId: string | null) {
+export type OwnerType = "vault_record" | "payment";
+
+export function useUploader(ownerId: string | null, ownerType: OwnerType = "vault_record") {
   const qc = useQueryClient();
   const [pending, setPending] = useState<string[]>([]);
 
@@ -81,7 +83,7 @@ export function useUploader(ownerId: string | null) {
       setPending((p) => [...p, original.name]);
       try {
         const prepared = await prepareUpload(original);
-        await uploadAttachment(prepared, to);
+        await uploadAttachment(prepared, to, ownerType === "payment" ? "PROOF" : "DOCUMENT", ownerType);
         ok++;
       } catch (err) {
         toast.error(err instanceof UploadPrepError ? err.message : `${original.name}: ${errorMessage(err)}`);
@@ -89,7 +91,7 @@ export function useUploader(ownerId: string | null) {
         setPending((p) => p.filter((n) => n !== original.name));
       }
     }
-    await qc.invalidateQueries({ queryKey: vaultKeys.all });
+    await Promise.all([qc.invalidateQueries({ queryKey: vaultKeys.all }), qc.invalidateQueries({ queryKey: ["payments"] })]);
     if (ok) toast.success(ok === 1 ? "File attached" : `${ok} files attached`);
     return ok;
   }
@@ -97,15 +99,23 @@ export function useUploader(ownerId: string | null) {
   return { upload, pending };
 }
 
-export function AttachmentGrid({ ownerId, attachments }: { ownerId: string; attachments: AttachmentDTO[] }) {
+export function AttachmentGrid({
+  ownerId,
+  attachments,
+  ownerType = "vault_record",
+}: {
+  ownerId: string;
+  attachments: AttachmentDTO[];
+  ownerType?: OwnerType;
+}) {
   const qc = useQueryClient();
-  const { upload, pending } = useUploader(ownerId);
+  const { upload, pending } = useUploader(ownerId, ownerType);
 
   async function remove(a: AttachmentDTO) {
     if (!confirm(`Delete "${a.filename}"? It goes to your Drive trash for 30 days.`)) return;
     try {
       await api(`/api/attachments/${a.id}`, { method: "DELETE" });
-      await qc.invalidateQueries({ queryKey: vaultKeys.all });
+      await Promise.all([qc.invalidateQueries({ queryKey: vaultKeys.all }), qc.invalidateQueries({ queryKey: ["payments"] })]);
       toast.success("File deleted");
     } catch (err) {
       toast.error(errorMessage(err));
