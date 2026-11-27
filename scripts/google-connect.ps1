@@ -11,7 +11,7 @@ function Has-Var($name) {
 Write-Host ""
 Write-Host "STEP 1 of 4: OAuth client values" -ForegroundColor Cyan
 Write-Host "  Paste the Client ID and Client secret from Google Cloud (Clients -> LifeVault web)."
-npx tsx scripts/google-setup.ts
+npx tsx scripts/google-setup.mts
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
 Write-Host ""
@@ -20,7 +20,7 @@ if (Has-Var "GOOGLE_REFRESH_TOKEN") {
   Write-Host "  Already have a refresh token in .env.local, skipping."
 } else {
   Write-Host "  A browser opens. Pick your account. If Google says the app isn't verified, click Advanced -> Go to LifeVault, then Continue."
-  npx tsx scripts/google-auth.ts
+  npx tsx scripts/google-auth.mts
   if ($LASTEXITCODE -ne 0 -or -not (Has-Var "GOOGLE_REFRESH_TOKEN")) { Write-Host "No refresh token saved. Fix the error above and run this again." -ForegroundColor Red; exit 1 }
 }
 
@@ -29,7 +29,7 @@ Write-Host "STEP 3 of 4: create the LifeVault spreadsheet and Drive folder" -For
 if (Has-Var "LV_SPREADSHEET_ID") {
   Write-Host "  Spreadsheet already exists; re-applying the column layout only."
 }
-npx tsx scripts/setup-sheets.ts
+npx tsx scripts/setup-sheets.mts
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
 Write-Host ""

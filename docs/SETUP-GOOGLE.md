@@ -58,7 +58,7 @@ It asks for your Gmail address, Client ID and Client secret, then:
 
 Everything is written to `.env.local` and sent to Vercel directly; secrets are never printed. Safe to re-run: existing values are kept, and an existing spreadsheet is only re-checked.
 
-The individual steps are also available: `npx tsx scripts/google-setup.ts`, `npm run google:auth`, `npm run setup:sheets`, `npm run vercel:env`.
+The individual steps are also available: `npx tsx scripts/google-setup.mts`, `npm run google:auth`, `npm run setup:sheets`, `npm run vercel:env`.
 
 ## 7. Try it locally against Google
 

@@ -15,8 +15,8 @@
     "check": "npm run lint && npm run typecheck && npm test",
     "icons": "node scripts/gen-icons.mjs",
     "keys:gen": "tsx scripts/keys-gen.ts",
-    "google:auth": "tsx scripts/google-auth.ts",
-    "setup:sheets": "tsx scripts/setup-sheets.ts",
+    "google:auth": "tsx scripts/google-auth.mts",
+    "setup:sheets": "tsx scripts/setup-sheets.mts",
     "vercel:env": "node scripts/vercel-env.mjs"
   },
   "dependencies": {
