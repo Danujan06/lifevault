@@ -70,7 +70,20 @@ export function DropZone({ onFiles, children, className }: { onFiles: (files: Fi
 }
 
 /** Prepares (compress/convert) and uploads files one by one. */
-export type OwnerType = "vault_record" | "payment";
+export type OwnerType = "vault_record" | "payment" | "invoice" | "purchase_item" | "memo";
+
+/** What an upload is filed as, by owner: receipts on invoices, warranty cards on items. */
+const DEFAULT_KIND: Record<OwnerType, string> = {
+  vault_record: "DOCUMENT",
+  payment: "PROOF",
+  invoice: "RECEIPT",
+  purchase_item: "WARRANTY_CARD",
+  memo: "DOCUMENT",
+};
+
+/** Every query that shows attachment counts or files. */
+const refreshAll = (qc: ReturnType<typeof useQueryClient>) =>
+  Promise.all([vaultKeys.all, ["payments"], ["purchases"], ["memos"]].map((queryKey) => qc.invalidateQueries({ queryKey })));
 
 export function useUploader(ownerId: string | null, ownerType: OwnerType = "vault_record") {
   const qc = useQueryClient();
@@ -83,7 +96,7 @@ export function useUploader(ownerId: string | null, ownerType: OwnerType = "vaul
       setPending((p) => [...p, original.name]);
       try {
         const prepared = await prepareUpload(original);
-        await uploadAttachment(prepared, to, ownerType === "payment" ? "PROOF" : "DOCUMENT", ownerType);
+        await uploadAttachment(prepared, to, DEFAULT_KIND[ownerType], ownerType);
         ok++;
       } catch (err) {
         toast.error(err instanceof UploadPrepError ? err.message : `${original.name}: ${errorMessage(err)}`);
@@ -91,7 +104,7 @@ export function useUploader(ownerId: string | null, ownerType: OwnerType = "vaul
         setPending((p) => p.filter((n) => n !== original.name));
       }
     }
-    await Promise.all([qc.invalidateQueries({ queryKey: vaultKeys.all }), qc.invalidateQueries({ queryKey: ["payments"] })]);
+    await refreshAll(qc);
     if (ok) toast.success(ok === 1 ? "File attached" : `${ok} files attached`);
     return ok;
   }
@@ -103,10 +116,12 @@ export function AttachmentGrid({
   ownerId,
   attachments,
   ownerType = "vault_record",
+  emptyText,
 }: {
   ownerId: string;
   attachments: AttachmentDTO[];
   ownerType?: OwnerType;
+  emptyText?: string;
 }) {
   const qc = useQueryClient();
   const { upload, pending } = useUploader(ownerId, ownerType);
@@ -115,7 +130,7 @@ export function AttachmentGrid({
     if (!confirm(`Delete "${a.filename}"? It goes to your Drive trash for 30 days.`)) return;
     try {
       await api(`/api/attachments/${a.id}`, { method: "DELETE" });
-      await Promise.all([qc.invalidateQueries({ queryKey: vaultKeys.all }), qc.invalidateQueries({ queryKey: ["payments"] })]);
+      await refreshAll(qc);
       toast.success("File deleted");
     } catch (err) {
       toast.error(errorMessage(err));
@@ -126,7 +141,7 @@ export function AttachmentGrid({
     <DropZone onFiles={upload} className="space-y-3">
       {attachments.length === 0 && pending.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          No files yet. <span className="hidden md:inline">Drop a photo or PDF here, or </span>
+          {emptyText ?? "No files yet."} <span className="hidden md:inline">Drop a photo or PDF here, or </span>
           <span className="md:hidden">Take a photo or </span>choose a file.
         </p>
       ) : (

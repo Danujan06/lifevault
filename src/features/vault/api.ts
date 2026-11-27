@@ -39,7 +39,7 @@ export async function uploadAttachment(
   file: File,
   ownerId: string,
   kind = "DOCUMENT",
-  ownerType: "vault_record" | "payment" = "vault_record",
+  ownerType: "vault_record" | "payment" | "invoice" | "purchase_item" | "memo" = "vault_record",
 ): Promise<AttachmentDTO> {
   const form = new FormData();
   form.set("file", file);

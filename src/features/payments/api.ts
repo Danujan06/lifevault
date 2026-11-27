@@ -20,6 +20,19 @@ export interface DueDetail {
   document: { id: string; title: string; expiryDate: string; issuer: string } | null;
   payments: PaymentDTO[];
   previous: DueItemDTO | null;
+  purchase: {
+    itemId: string;
+    itemName: string;
+    brand: string;
+    model: string;
+    invoiceId: string;
+    store: string;
+    purchaseDate: string;
+    warrantyExpiry: string;
+    claimedAt: string;
+    returnDeadline: string;
+  } | null;
+  memo: { id: string; title: string; body: string } | null;
   recentPayments: PaymentDTO[];
 }
 

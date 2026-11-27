@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Check, FileText, Paperclip, Pencil } from "lucide-react";
+import { ArrowLeft, Check, FileText, Paperclip, Pencil, ShieldCheck, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { formatIsoDate, formatMoney } from "@/lib/format";
-import { OBLIGATION_META } from "@/lib/payment-meta";
+import { timelineMeta } from "@/lib/timeline-meta";
 import type { AttachmentDTO } from "@/features/vault/api";
 import { AttachmentGrid } from "@/features/vault/attachments";
 import { useDue } from "./api";
@@ -30,22 +30,33 @@ export function DueDetail({ id }: { id: string }) {
   return <DueDetailView data={data} payOpen={payOpen} setPayOpen={setPayOpen} />;
 }
 
-function DueDetailView({ data, payOpen, setPayOpen }: { data: NonNullable<ReturnType<typeof useDue>["data"]>; payOpen: boolean; setPayOpen: (v: boolean) => void }) {
-  const { item, obligation, document, payments, previous, recentPayments } = data;
+type DueDetailData = NonNullable<ReturnType<typeof useDue>["data"]>;
+
+function DueDetailView({ data, payOpen, setPayOpen }: { data: DueDetailData; payOpen: boolean; setPayOpen: (v: boolean) => void }) {
+  const { item, obligation, document, payments, previous, recentPayments, purchase, memo } = data;
   const a = useDueActions(item);
   const payable = item.kind === "PAY" || item.kind === "CONFIRM_DEBIT";
   const open = item.status === "OPEN";
-  const backHref = obligation ? `/payments/${obligation.id}` : document ? `/vault/${document.id}` : "/";
+  const backHref = obligation
+    ? `/payments/${obligation.id}`
+    : document
+      ? `/vault/${document.id}`
+      : purchase
+        ? `/purchases/${purchase.invoiceId}`
+        : memo
+          ? `/memos/${memo.id}`
+          : "/";
+  const backLabel = obligation?.title ?? document?.title ?? purchase?.itemName ?? memo?.title ?? "Home";
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <Link href={backHref} className="text-muted-foreground hidden items-center gap-1 text-sm md:inline-flex">
-        <ArrowLeft className="size-4" /> {obligation ? obligation.title : document ? document.title : "Home"}
+        <ArrowLeft className="size-4" /> {backLabel}
       </Link>
 
       <div>
         <p className="text-muted-foreground text-sm">
-          {item.sourceKind === "DOCUMENT" ? "Document expiry" : OBLIGATION_META[item.sourceKind].label}
+          {timelineMeta(item).label}
           {item.kind === "STATEMENT" && " · statement"}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight break-words">{item.title}</h1>
@@ -79,7 +90,7 @@ function DueDetailView({ data, payOpen, setPayOpen }: { data: NonNullable<Return
         {open && !payable && (
           <Button size="lg" variant="outline" className="h-12" onClick={a.done}>
             <Check />
-            {item.kind === "STATEMENT" ? "Statement checked" : "Done"}
+            {item.kind === "STATEMENT" ? "Statement checked" : item.kind === "SERVICE" ? "Serviced" : "Done"}
           </Button>
         )}
         {open && (
@@ -114,6 +125,24 @@ function DueDetailView({ data, payOpen, setPayOpen }: { data: NonNullable<Return
                 <ProofFiles paymentId={p.id} hasProof={p.proofCount > 0} />
               </div>
             ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {purchase && <PurchaseContext purchase={purchase} />}
+      {memo && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Memo</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <Link href={`/memos/${memo.id}`} className="hover:border-primary/40 flex items-start gap-3 rounded-lg border p-3" data-testid="memo-link">
+              <StickyNote className="text-primary mt-0.5 size-5 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{memo.title}</p>
+                {memo.body && <p className="text-muted-foreground line-clamp-3 text-xs whitespace-pre-wrap">{memo.body}</p>}
+              </div>
+            </Link>
           </CardContent>
         </Card>
       )}
@@ -204,4 +233,38 @@ function PaymentAttachments({ paymentId }: { paymentId: string }) {
     queryFn: () => api<{ attachments: AttachmentDTO[] }>(`/api/attachments?ownerType=payment&ownerId=${paymentId}`).then((r) => r.attachments),
   });
   return <AttachmentGrid ownerId={paymentId} ownerType="payment" attachments={data ?? []} />;
+}
+
+/** Warranty / return / service items: the product, where it was bought, and the receipt right here. */
+function PurchaseContext({ purchase }: { purchase: NonNullable<DueDetailData["purchase"]> }) {
+  const { data } = useQuery({
+    queryKey: ["purchases", "receipts", purchase.invoiceId],
+    queryFn: () => api<{ attachments: AttachmentDTO[] }>(`/api/attachments?ownerType=invoice&ownerId=${purchase.invoiceId}`).then((r) => r.attachments),
+  });
+  const sub = [purchase.brand, purchase.model].filter(Boolean).join(" ");
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Purchase</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <Link href={`/purchases/${purchase.invoiceId}#item-${purchase.itemId}`} className="hover:border-primary/40 flex items-center gap-3 rounded-lg border p-3" data-testid="purchase-link">
+          <ShieldCheck className="text-primary size-5 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium">{purchase.itemName}</p>
+            <p className="text-muted-foreground text-xs">
+              {sub && `${sub} · `}
+              {purchase.store} · bought {formatIsoDate(purchase.purchaseDate)}
+              {purchase.warrantyExpiry && ` · warranty to ${formatIsoDate(purchase.warrantyExpiry)}`}
+              {purchase.claimedAt && ` · claimed ${formatIsoDate(purchase.claimedAt)}`}
+            </p>
+          </div>
+        </Link>
+        <div>
+          <p className="text-muted-foreground mb-2 text-xs">Receipt</p>
+          <AttachmentGrid ownerId={purchase.invoiceId} ownerType="invoice" attachments={data ?? []} />
+        </div>
+      </CardContent>
+    </Card>
+  );
 }

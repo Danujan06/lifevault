@@ -1,33 +1,47 @@
 "use client";
 
+import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { CATEGORY_META } from "@/lib/vault-meta";
+import { useItems } from "@/features/purchases/api";
 import { useVaultList } from "./api";
 import { ExpiryBadge, expiryState } from "./expiry-badge";
 
-/** Documents that expired or expire within 60 days, soonest first. Warranties join in Phase 4. */
+/**
+ * Documents and warranties that expire within 60 days, soonest first. Expired documents stay
+ * until renewed; ended warranties drop off 30 days after they end (nothing left to do).
+ */
 export function ExpiringSoon() {
-  const { data, isLoading } = useVaultList();
-  if (isLoading) return <p className="text-muted-foreground text-sm">Loading…</p>;
-  const items = (data ?? [])
-    .map((r) => ({ r, s: expiryState(r.expiryDate) }))
-    .filter((x): x is { r: (typeof x)["r"]; s: NonNullable<(typeof x)["s"]> } => x.s !== null && x.s.days <= 60)
-    .sort((a, b) => a.s.days - b.s.days);
-  if (!items.length) return <p className="text-muted-foreground text-sm">Nothing expires in the next 60 days.</p>;
+  const vault = useVaultList();
+  const items = useItems();
+  if (vault.isLoading || items.isLoading) return <p className="text-muted-foreground text-sm">Loading…</p>;
+
+  const docs = (vault.data ?? []).flatMap((r) => {
+    const s = expiryState(r.expiryDate);
+    if (!s || s.days > 60) return [];
+    const Icon = CATEGORY_META[r.category].icon;
+    return [{ key: `d-${r.id}`, days: s.days, href: `/vault/${r.id}`, title: r.title, iso: r.expiryDate, Icon, label: "document" }];
+  });
+  const warranties = (items.data ?? []).flatMap((i) => {
+    if (i.status === "CLAIMED" || i.status === "NONE" || i.daysLeft === null || i.daysLeft > 60 || i.daysLeft < -30) return [];
+    return [
+      { key: `w-${i.id}`, days: i.daysLeft, href: `/purchases/${i.invoiceId}#item-${i.id}`, title: `${i.itemName} warranty`, iso: i.warrantyExpiry, Icon: ShieldCheck, label: "warranty" },
+    ];
+  });
+  const all = [...docs, ...warranties].sort((a, b) => a.days - b.days);
+
+  if (!all.length) return <p className="text-muted-foreground text-sm">Nothing expires in the next 60 days.</p>;
   return (
-    <ul className="divide-y">
-      {items.map(({ r }) => {
-        const Icon = CATEGORY_META[r.category].icon;
-        return (
-          <li key={r.id}>
-            <Link href={`/vault/${r.id}`} className="flex items-center gap-3 py-2">
-              <Icon className="text-primary size-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.title}</span>
-              <ExpiryBadge iso={r.expiryDate} />
-            </Link>
-          </li>
-        );
-      })}
+    <ul className="divide-y" data-testid="expiring-list">
+      {all.map(({ key, href, title, iso, Icon, label }) => (
+        <li key={key}>
+          <Link href={href} className="flex items-center gap-3 py-2" aria-label={`${title} (${label})`}>
+            <Icon className="text-primary size-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
+            <ExpiryBadge iso={iso} />
+          </Link>
+        </li>
+      ))}
     </ul>
   );
 }

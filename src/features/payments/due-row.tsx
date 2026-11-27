@@ -1,14 +1,14 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { AlarmClockOff, Check, FileText, MoreHorizontal, SkipForward } from "lucide-react";
+import { AlarmClockOff, Check, MoreHorizontal, SkipForward } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { formatIsoDate, formatMoney, todayIso } from "@/lib/format";
-import { OBLIGATION_META } from "@/lib/payment-meta";
+import { doneMessage, timelineMeta } from "@/lib/timeline-meta";
 import { addDays } from "@/server/reminders/dates";
 import { cn } from "@/lib/utils";
 import { errorMessage, vaultKeys } from "@/features/vault/api";
@@ -18,7 +18,10 @@ import { UrgencyBadge } from "./urgency-badge";
 
 export function useDueActions(item: TimelineItem) {
   const qc = useQueryClient();
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: payKeys.all }), qc.invalidateQueries({ queryKey: vaultKeys.all })]);
+  const refresh = () =>
+    Promise.all(
+      [payKeys.all, vaultKeys.all, ["purchases"], ["memos"]].map((queryKey) => qc.invalidateQueries({ queryKey })),
+    );
 
   async function run(body: Parameters<typeof dueAction>[1], message: string, undoable = true) {
     try {
@@ -43,7 +46,7 @@ export function useDueActions(item: TimelineItem) {
   return {
     refresh,
     undo,
-    done: () => run({ action: "done" }, item.kind === "EXPIRY" ? "Marked as handled" : "Marked done"),
+    done: () => run({ action: "done" }, doneMessage(item.kind)),
     skip: () => run({ action: "skip" }, "Skipped"),
     snooze: (days: number) => run({ action: "snooze", until: addDays(todayIso(), days) }, `Snoozed until ${formatIsoDate(addDays(todayIso(), days))}`, false),
   };
@@ -54,7 +57,7 @@ export function DueRow({ item, showSource = true }: { item: TimelineItem; showSo
   const a = useDueActions(item);
   const [payOpen, setPayOpen] = useState(false);
   const [menu, setMenu] = useState(false);
-  const meta = item.sourceKind === "DOCUMENT" ? { icon: FileText, label: "Document" } : OBLIGATION_META[item.sourceKind];
+  const meta = timelineMeta(item);
   const Icon = meta.icon;
   const payable = item.kind === "PAY" || item.kind === "CONFIRM_DEBIT";
   const resolved = item.status !== "OPEN";

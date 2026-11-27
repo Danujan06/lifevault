@@ -24,7 +24,7 @@ export default function DashboardPage() {
         <DashCard title="Overdue & due in 14 days" icon={AlarmClock} className="lg:col-span-2" plain>
           <AttentionList />
         </DashCard>
-        <DashCard title="Expiring in 60 days" icon={CalendarClock}>
+        <DashCard title="Expiring in 60 days" icon={CalendarClock} plain>
           <ExpiringSoon />
         </DashCard>
         <DashCard title="Pinned numbers" icon={Pin}>
@@ -37,22 +37,16 @@ export default function DashboardPage() {
           Quick add
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Link href="/vault/new" className="bg-card hover:border-primary/40 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium">
-            <FileText className="text-primary size-4" aria-hidden />
-            Document
-          </Link>
-          <Link href="/payments/new" className="bg-card hover:border-primary/40 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium">
-            <CreditCard className="text-primary size-4" aria-hidden />
-            Payment
-          </Link>
           {[
-            { label: "Purchase", icon: ShoppingBag, phase: 4 },
-            { label: "Memo", icon: StickyNote, phase: 4 },
-          ].map(({ label, icon: Icon, phase }) => (
-            <div key={label} className="bg-card text-muted-foreground flex items-center gap-2 rounded-xl border p-3 text-sm opacity-70" title={`Arrives in Phase ${phase}`}>
+            { label: "Document", icon: FileText, href: "/vault/new" },
+            { label: "Payment", icon: CreditCard, href: "/payments/new" },
+            { label: "Purchase", icon: ShoppingBag, href: "/purchases/new" },
+            { label: "Memo", icon: StickyNote, href: "/memos/new" },
+          ].map(({ label, icon: Icon, href }) => (
+            <Link key={label} href={href} className="bg-card hover:border-primary/40 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium">
               <Icon className="text-primary size-4" aria-hidden />
               {label}
-            </div>
+            </Link>
           ))}
         </div>
       </section>
