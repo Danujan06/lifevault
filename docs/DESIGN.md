@@ -1,6 +1,6 @@
 # LifeVault — Design (v2: single user · Next.js · Google Sheets · Vercel)
 
-Status: **Approved** · Phases 1–3 built · Last updated: 28/11/2026
+Status: **Approved** · Phases 1–4 built · Last updated: 28/11/2026
 
 LifeVault is a personal life-admin assistant: what I need to remember (numbers, documents, purchases), where the proof is (photos, PDFs, receipts), and what I need to do and when (pay, renew, claim). The guiding rule: **the app reduces what I have to remember; it must not become another thing to maintain.**
 
@@ -138,6 +138,7 @@ Local development needs **only Node.js** (no Docker): `npm run dev` with `LV_STO
 | `invoices` | `store`, `purchase_date`, `total`, `currency`, `notes`, `tags` |
 | `purchase_items` | `invoice_id`, `item_name`, `brand`, `model`, `serial_no`, `price`, `warranty_months`, `warranty_expiry` (computed), `return_deadline`, `service_interval_months`, `claimed_at`, `notes` |
 | `memos` | `title`, `body`, `secure_body` (enc), `remind_on`, `pinned`, `tags` |
+| | *(Built in Phase 4, schema v4.)* `warranty_expiry` is stored for reading the sheet by hand but always recomputed from the invoice date in the app; `claimed_at` is a `YYYY-MM-DD`. |
 | `attachments` | `owner_type`, `owner_id`, `kind` (DOCUMENT / RECEIPT / WARRANTY_CARD / PROOF / PHOTO), `filename` (enc), `content_type`, `size_bytes`, `drive_file_id`, `sha256` |
 | `push_subscriptions` | `endpoint`, `p256dh`, `auth`, `device_label`, `last_success_at`, `failure_count` |
 | `notification_log` | `dedupe_key` (e.g. `2026-12-05:digest`), `channel`, `sent_at`, `item_count`, `status` |
@@ -179,8 +180,8 @@ Next.js route handlers under `/api`, JSON, all requiring a signed-in session **a
 | Obligations | `GET/POST /api/obligations` · `GET/PUT/DELETE /api/obligations/[id]` · `GET /api/obligations/[id]/history` · `POST /api/obligations/[id]/status` |
 | Timeline | `GET /api/due?from&to&status` · `GET /api/due/[id]` (includes renewal context) · `POST /api/due/[id]/pay` · `/done` · `/snooze` (`TOMORROW / IN_3_DAYS / NEXT_WEEK / date`) · `/skip` |
 | Dashboard | `GET /api/dashboard` · `GET /api/calendar?month=2026-12` |
-| Purchases | `GET/POST /api/invoices` · `GET/PUT/DELETE /api/invoices/[id]` · `GET /api/items?status&year` · `PUT /api/items/[id]` · `POST /api/items/[id]/claim` |
-| Memos | `GET/POST /api/memos` · `GET/PUT/DELETE /api/memos/[id]` |
+| Purchases | `GET/POST /api/invoices` · `GET/PUT/DELETE /api/invoices/[id]` (GET includes receipts and per-item warranty cards; PUT saves the invoice and its items as a whole) · `GET /api/items` (filtered in the browser) · `POST /api/items/[id]/claim` (`{claimedOn: date \| null}`) |
+| Memos | `GET/POST /api/memos` · `GET/PUT/DELETE /api/memos/[id]` · `POST /api/memos/[id]/secure-body` (reveal, audit-logged) |
 | Search | `GET /api/search?q&module&from&to` |
 | Notifications | `GET /api/push/key` · `POST/DELETE /api/push/subscriptions` · `POST /api/push/test` · `GET/PUT /api/settings/notifications` · `POST /api/ics/rotate` (returns the URL once) · `DELETE /api/ics` |
 | Public / system | `GET /api/ics/[token]` (token is the credential) · `GET /api/cron/daily` (only with `Authorization: Bearer $CRON_SECRET`, sent by Vercel Cron) |
@@ -237,7 +238,10 @@ Materialisation also runs right after any create/edit of a dated record, so the 
 - *(Built in Phase 3)* **Paused/ended obligations** have their open items cancelled; resuming reopens the same rows (same `cycle_key`), so nothing is duplicated.
 - *(Built in Phase 3)* **Document expiries** use `cycle_key = exp-<date>`: renewing (a new expiry date) cancels the old open item and creates a new one, while a handled ("done") expiry stays in history.
 - **Auto-debit:** kind `CONFIRM_DEBIT` ("Confirm it was debited"), shown one urgency level lower.
-- **Other dated sources:** vault `expiry_date` → `EXPIRY` (default offsets 90/30/7/0); warranty → `WARRANTY_END` (30/7); return deadline → `RETURN_CLOSE` (3/1/0); service interval → `SERVICE`; memo `remind_on` → `MEMO` (0).
+- **Other dated sources:** vault `expiry_date` → `EXPIRY` (default offsets 90/30/7/0); warranty → `WARRANTY_END` (30/7); return deadline → `RETURN_CLOSE` (3/1/0); service interval → `SERVICE` (7/0); memo `remind_on` → `MEMO` (0).
+- *(Built in Phase 4)* **Purchase and memo items** go through the same `DueSpec` → `planChanges` path (`purchaseItemSpecs`, `memoSpecs` in `reminders/specs.ts`); one purchase item is the source of up to three kinds. Cycle keys: `exp-<date>` (warranty end, like document expiries), `ret-<date>` (return deadline), `rem-<date>` (memo), and `svc-<n>` for the n-th service counted from the purchase date, so changing the interval or purchase date moves the same rows. Renaming an item or memo updates its open rows in place; changing a date replaces the open row; done/skipped rows are never touched. Offsets are fixed constants (`lib/warranty.ts`) for the Phase 5 digest; the dashboard and calendar show the items themselves.
+- *(Built in Phase 4)* **No backfill flood:** warranty, return and service dates before the day the item was added (Sri Lanka date of `created_at`) are skipped, so typing in an old receipt doesn't create overdue items. A return window that has passed is cancelled by the next daily run instead of staying overdue (there is nothing left to do); a warranty that lapses while tracked stays overdue until marked handled, like a document expiry.
+- *(Built in Phase 4)* **Claims:** a recorded claim (`claimed_at`) overrides the expiry: status *Claimed*, the open `WARRANTY_END` item is cancelled (withdrawing the claim reopens the same row); service reminders carry on.
 
 ### 4.4 Actions
 
@@ -336,6 +340,8 @@ OWASP Top 10 checklist for the new surface (every route checks session + PIN, in
 - **SecureField UX:** masked `•••• 4821`; click → reveal for 30 s with a countdown; copy → toast "Copied" → clipboard cleared after 60 s where the browser allows; PIN prompt for `require_pin` fields.
 - **Dashboard:** 1) Overdue + next 14 days with urgency badges and Pay · Done · Snooze buttons; 2) expiring in the next 60 days (documents + warranties); 3) pinned quick-copy chips; 4) quick-add row.
 - **Purchases:** Active / Expired filter, warranty progress bar, year filter for "what did I buy in 2026".
+  - *(Built in Phase 4)* The list is the inventory of items (not invoices): filter chips All · Active · Expiring (≤ 30 days) · Expired · Claimed, a "Bought in <year>" select, text search over item, brand, model and store, and a bar of warranty time *remaining*. Each item opens its invoice (`/purchases/[id]#item-<id>`) with the receipt, every item, warranty cards per item and the claim action. Warranty expiry = purchase date + N months on the same day of the month, clamped to the month's end (31 Jan + 1 → 28/29 Feb), and the warranty covers that last day.
+  - *(Built in Phase 4)* Memos have list, detail (`/memos/[id]`, with Done/Undo for its reminder and a reveal button for the encrypted secure text) and edit pages. Due items for purchases and memos deep-link to `/due/[id]`, which shows the product with its receipt, or the memo.
 - **Notifications setup (Phase 5):** detects the device. On iPhone in plain Safari it shows the Share → Add to Home Screen walkthrough first; in the Home Screen app (or Edge/Chrome on Windows) it shows "Enable notifications" (must be a tap) and "Send test notification".
 - **Install hint (Phase 1):** a dismissible banner on iPhone Safari explaining Add to Home Screen, and the browser's own install button on Windows.
 - **Look:** indigo `#3B47C4` primary with amber `#F59E0B` for "due soon", neutral greys; app icon is a white keyhole on an indigo tile (`scripts/gen-icons.mjs`).
@@ -419,10 +425,18 @@ Each phase ends with all tests green, the security checklist, a summary with sho
 | **1. Foundation** | Next.js project, Tailwind + shadcn, mobile-first responsive layout (bottom nav + capture button on iPhone, sidebar on desktop), iPhone specifics from §6 (safe areas, icons, 16 px inputs, `dvh`), dark mode, PWA manifest + shell service worker + offline screen + install hint, Auth.js Google sign-in with email allowlist, PIN set/unlock/lock (server-enforced), `Store` interface + `MemoryStore` + `SheetsStore` + schema bootstrap, crypto module, audit log, setup scripts, CI (Playwright on WebKit iPhone + Chromium desktop), first Vercel deploy, `docs/IPHONE.md` | On both the PC and the iPhone I sign in with Google on the Vercel URL, set a PIN, install the app (Edge install / Add to Home Screen), and it locks when idle or sent to the background. The spreadsheet exists in my Drive. |
 | **2. Vault** | Records, categories, tags, SecureFields (masked, reveal, copy, per-field PIN), card guard, encrypted Drive attachments with EXIF stripping and HEIC → JPEG conversion, camera capture on iPhone, drag-and-drop on desktop, pinned quick-copy, Quick Capture (document path) | I photograph my licence with the iPhone, store the number, and copy my TIN from the dashboard in two taps on either device. |
 | **3. Payments & reminder engine** | Obligations (all types, variable amounts, auto-debit, installments, credit cards), recurrence engine + full test matrix, materialiser, vault expiries as due items, mark paid with proof, done/skip/snooze, overdue, dashboard, calendar month view | My insurance, loan and card bills show correct dates; marking paid moves to the next one. |
-| **4. Purchases & memos** | Invoices with several items, warranty expiry + progress bar, return windows, service intervals, claims, inventory filters, memos with optional date | All three must-haves (vault, payments, warranties) work end to end. |
+| **4. Purchases & memos** ✅ | Invoices with several items, warranty expiry + progress bar, return windows, service intervals, claims, inventory filters, memos with optional date | All three must-haves (vault, payments, warranties) work end to end. |
 | **5. Notifications, search, renewal** | Vercel Cron daily digest + Web Push (Windows and the iPhone Home Screen app) + notification onboarding with the iOS walkthrough + test button, ICS feed (rotate/revoke, VALARM) for Outlook and iPhone Calendar, notification settings, global search + `Ctrl+K` (search icon on iPhone), renewal view, weekly sheet backup | I get the morning notification on both the PC and the iPhone, see items in Outlook and iPhone Calendar, and search finds "monitor" across modules. |
 | **6. Hardening & export** | Encrypted export, restore script + drill, key rotation script + doc, OWASP pass, Lighthouse pass (mobile + desktop), Playwright e2e capture → reminder → mark paid in CI on both viewports, final docs | Restore drill done; rotation tested; README complete. |
 | **7. Optional** | Telegram/email channels; AI receipt extraction (opt-in per upload, identity documents never sent by default, provider-agnostic, pre-fill only); "Ask my vault" over non-secret data; move to Postgres if Sheets becomes limiting | — |
+
+### Phase 4 notes (deviations from the plan above)
+
+- Items are edited through the invoice form (the whole invoice is saved at once), so there is no `PUT /api/items/[id]`; claims have their own route.
+- Attachment owner types are `invoice` (kind `RECEIPT`), `purchase_item` (`WARRANTY_CARD`) and `memo` (`DOCUMENT`). Deleting an invoice or memo, or removing an item, trashes its files.
+- `/memos/[id]` (detail) and `/purchases/new`, `/purchases/[id]/edit`, `/memos/new`, `/memos/[id]/edit` were added to the route list.
+- The "no backfill flood" and "closed return window" rules in §4.3 are new; they follow the Phase 3 "where tracking starts" idea.
+- The "Expiring in 60 days" card lists documents and warranties; ended warranties drop off 30 days after they end, claimed ones at once.
 
 ### Known risks
 

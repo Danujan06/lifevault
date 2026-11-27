@@ -4,7 +4,7 @@ A private life-admin app for one person: documents and key numbers, payments and
 
 - **Stack:** Next.js 16 (TypeScript) on Vercel · Google Sheets as the database · Google Drive for files · Google sign-in (one allowed account) + PIN quick-lock.
 - **Design:** [docs/DESIGN.md](docs/DESIGN.md) (architecture, data model, reminder engine, security, phases).
-- **Status:** Phases 1–3 complete (foundation, Vault, Payments and the reminder timeline). Purchases, memos and notifications come in Phases 4–5.
+- **Status:** Phases 1–4 complete (foundation, Vault, Payments and the reminder timeline, Purchases/warranties and Memos). Notifications, search and the renewal view come in Phase 5.
 
 ## Run it locally (no Google account needed)
 

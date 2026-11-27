@@ -2,6 +2,26 @@
 
 Reviewed at the end of every phase against the OWASP Top 10 (2021). ✅ done · ⏳ later phase · ➖ not applicable.
 
+## Phase 4 (Purchases, warranties and memos) — reviewed 28/11/2026
+
+| OWASP | Check | Status | Notes |
+|---|---|---|---|
+| A01 Access control | Invoice, item, claim, memo and memo secure-text routes all call `requireApi` (session + epoch + PIN unlock) | ✅ | e2e: a locked session gets 423 on `/api/invoices`, `/api/items` and `/api/memos`. |
+| | Receipts, warranty cards and memo files reuse the attachment pipeline: owner must exist, unlocked session to view | ✅ | Owner types stay an allow-list (`vault_record`, `payment`, `invoice`, `purchase_item`, `memo`), checked by zod in the route and by the service. |
+| A02 Crypto | Memo secure text encrypted (AES-256-GCM, AAD `memos:secure_body:<id>`), never in list/detail responses, only via the reveal route | ✅ | Unit test asserts the stored cell is `enc:v1:` and the DTO doesn't contain the plaintext. |
+| A03 Injection | All inputs validated with zod: real calendar dates, plain decimal prices, warranty 0–240 months, service 0–120, return deadline not before the purchase, item ids must belong to the invoice being edited | ✅ | An item id from another invoice is treated as a new item, never as an update of someone else's row. Spreadsheet writes stay RAW. |
+| | Secure text is never searchable | ✅ | e2e: searching the secret finds nothing. |
+| A04 Insecure design | Card-number guard on invoice notes, item notes, memo title/text/secure text | ✅ | Unit-tested; the UI asks for confirmation. Serial numbers are not guarded (structured field; false positives would be noisy). |
+| | Edits can't rewrite history: done/skipped warranty, return, service and memo items are never changed | ✅ | Unit-tested (rename, new warranty length, new memo date, delete). |
+| | Claims can't be future-dated or before the purchase | ✅ | Unit-tested. |
+| A09 Logging | Audit: invoice create/update/delete (item count only), item claim/unclaim (with date), memo create/update/delete, memo secure-text reveal, every attachment upload/view/delete including files removed with an invoice or memo | ✅ | No prices, notes or secret values in the log. |
+
+### Known limitations / follow-ups
+
+- Purchase reminders created by the daily top-up still need the app to be opened once a day until the Phase 5 cron.
+- Removed items' files go to the Drive trash; soft-deleted rows stay until the Phase 6 purge.
+- `npm audit --omit=dev`: 0 vulnerabilities on 28/11/2026.
+
 ## Phase 3 (Payments and reminder timeline) — reviewed 28/11/2026
 
 | OWASP | Check | Status | Notes |
