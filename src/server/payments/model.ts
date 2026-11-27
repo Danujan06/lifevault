@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DEFAULT_PAY_OFFSETS, OBLIGATION_TYPES, type DueRuleDTO, type ObligationType, type RecurrenceDTO } from "@/lib/payment-meta";
 import { isValidIso } from "@/server/reminders/dates";
+import type { DueKind, SourceType } from "@/server/reminders/specs";
 
 const isoDate = z.string().refine(isValidIso, "Not a real date");
 const optionalDate = z.union([isoDate, z.literal("")]).default("");
@@ -58,9 +59,9 @@ export type ObligationInput = z.infer<typeof obligationInput>;
 
 export interface DueItemDTO {
   id: string;
-  sourceType: "OBLIGATION" | "VAULT_EXPIRY";
+  sourceType: SourceType;
   sourceId: string;
-  kind: "PAY" | "CONFIRM_DEBIT" | "STATEMENT" | "EXPIRY";
+  kind: DueKind;
   title: string;
   dueDate: string;
   seqNo: number | null;

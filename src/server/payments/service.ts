@@ -4,6 +4,7 @@ import { urgencyOf, type ObligationType, type Urgency } from "@/lib/payment-meta
 import { addDays, diffDays } from "@/server/reminders/dates";
 import { materialise } from "@/server/reminders/materialise";
 import { parseDueRule, parseRecurrence } from "@/server/reminders/recurrence";
+import { DUE_KINDS, SOURCE_TYPES } from "@/server/reminders/specs";
 import { NotFoundError, type Store, type StoredRow } from "@/server/store/types";
 import { NeedsConfirmationError, ValidationError } from "@/server/vault/errors";
 import type { DueItemDTO, ObligationDTO, ObligationInput, PaymentDTO } from "./model";
@@ -19,9 +20,9 @@ const list = (v: string) => (v ? v.split(",").map((s) => s.trim()).filter(Boolea
 export function toDueDTO(r: StoredRow): DueItemDTO {
   return {
     id: r.id,
-    sourceType: r.source_type === "VAULT_EXPIRY" ? "VAULT_EXPIRY" : "OBLIGATION",
+    sourceType: ((SOURCE_TYPES as readonly string[]).includes(r.source_type) ? r.source_type : "OBLIGATION") as DueItemDTO["sourceType"],
     sourceId: r.source_id,
-    kind: (["PAY", "CONFIRM_DEBIT", "STATEMENT", "EXPIRY"].includes(r.kind) ? r.kind : "PAY") as DueItemDTO["kind"],
+    kind: ((DUE_KINDS as readonly string[]).includes(r.kind) ? r.kind : "PAY") as DueItemDTO["kind"],
     title: r.title,
     dueDate: r.due_date,
     seqNo: r.seq_no ? Number(r.seq_no) : null,
@@ -55,9 +56,50 @@ function guardNotes(texts: string[], acknowledged: boolean) {
 export interface TimelineItem extends DueItemDTO {
   daysLeft: number;
   urgency: Urgency;
-  /** Obligation type, or "DOCUMENT" for vault expiries. */
-  sourceKind: ObligationType | "DOCUMENT";
+  /** Obligation type, "DOCUMENT" for vault expiries, "PURCHASE" for warranty/return/service, "MEMO". */
+  sourceKind: ObligationType | "DOCUMENT" | "PURCHASE" | "MEMO";
   snoozed: boolean;
+}
+
+function sourceKindOf(dto: DueItemDTO, obligations: Map<string, StoredRow>): TimelineItem["sourceKind"] {
+  switch (dto.sourceType) {
+    case "VAULT_EXPIRY":
+      return "DOCUMENT";
+    case "WARRANTY":
+    case "RETURN_WINDOW":
+    case "SERVICE":
+      return "PURCHASE";
+    case "MEMO":
+      return "MEMO";
+    default:
+      return (obligations.get(dto.sourceId)?.type as ObligationType) ?? "CUSTOM";
+  }
+}
+
+/** Deep-link context for warranty / return / service items: the item, its invoice and receipt count. */
+function purchaseContext(item: DueItemDTO, t: Record<string, StoredRow[]>) {
+  if (item.sourceType !== "WARRANTY" && item.sourceType !== "RETURN_WINDOW" && item.sourceType !== "SERVICE") return null;
+  const it = t.purchase_items.find((x) => x.id === item.sourceId);
+  const inv = it ? t.invoices.find((x) => x.id === it.invoice_id) : undefined;
+  if (!it || !inv) return null;
+  return {
+    itemId: it.id,
+    itemName: it.item_name,
+    brand: it.brand,
+    model: it.model,
+    invoiceId: inv.id,
+    store: inv.store,
+    purchaseDate: inv.purchase_date,
+    warrantyExpiry: it.warranty_expiry,
+    claimedAt: it.claimed_at,
+    returnDeadline: it.return_deadline,
+  };
+}
+
+function memoContext(item: DueItemDTO, memos: StoredRow[]) {
+  if (item.sourceType !== "MEMO") return null;
+  const m = memos.find((x) => x.id === item.sourceId);
+  return m ? { id: m.id, title: m.title, body: m.body.slice(0, 500) } : null;
 }
 
 export interface PaymentsDeps {
@@ -136,7 +178,7 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
       ...dto,
       daysLeft,
       urgency: urgencyOf(daysLeft, dto.lowUrgency),
-      sourceKind: dto.sourceType === "VAULT_EXPIRY" ? "DOCUMENT" : ((obligations.get(dto.sourceId)?.type as ObligationType) ?? "CUSTOM"),
+      sourceKind: sourceKindOf(dto, obligations),
       snoozed: Boolean(dto.snoozedUntil && dto.snoozedUntil > today),
     };
   }
@@ -248,7 +290,7 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
 
     /** One item with everything needed to act on it: source, previous cycle, payments (the renewal view). */
     async getDue(id: string) {
-      const t = await store.batchList([D, O, P, "vault_records", "attachments"]);
+      const t = await store.batchList([D, O, P, "vault_records", "attachments", "purchase_items", "invoices", "memos"]);
       const row = t[D].find((d) => d.id === id);
       if (!row) throw new NotFoundError(D, id);
       const obligations = new Map(t[O].map((o) => [o.id, o]));
@@ -265,6 +307,8 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
         document: vaultRecord ? { id: vaultRecord.id, title: vaultRecord.title, expiryDate: vaultRecord.expiry_date, issuer: vaultRecord.issuer } : null,
         payments: t[P].filter((p) => p.due_item_id === id).map((p) => toPaymentDTO(p, t.attachments)),
         previous: previous ? toDueDTO(previous) : null,
+        purchase: purchaseContext(item, t),
+        memo: memoContext(item, t.memos),
         recentPayments: obligation
           ? t[P]
               .filter((p) => p.obligation_id === obligation.id)
@@ -278,7 +322,7 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
     async pay(id: string, input: { paidOn: string; amount: string; note: string; acknowledgeWarnings: boolean }): Promise<PaymentDTO> {
       const d = await requireDue(id);
       if (d.status !== "OPEN") throw new ValidationError("This item is already resolved");
-      if (d.kind === "STATEMENT" || d.kind === "EXPIRY") throw new ValidationError("Use Done for statements and documents");
+      if (d.kind !== "PAY" && d.kind !== "CONFIRM_DEBIT") throw new ValidationError("Use Done for this item");
       guardNotes([input.note], input.acknowledgeWarnings);
       const [p] = await store.insert(P, [
         {

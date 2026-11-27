@@ -1,5 +1,5 @@
 import type { RawRow, Store, StoredRow } from "@/server/store/types";
-import { obligationSpecs, vaultExpirySpecs, type DueSpec } from "./specs";
+import { memoSpecs, obligationSpecs, purchaseItemSpecs, SOURCE_TYPES, vaultExpirySpecs, type DueSpec, type SourceType } from "./specs";
 
 const keyOf = (r: RawRow) => `${r.source_type}|${r.source_id}|${r.kind}|${r.cycle_key}`;
 const specKey = (s: DueSpec) => `${s.sourceType}|${s.sourceId}|${s.kind}|${s.cycleKey}`;
@@ -82,25 +82,26 @@ export async function applyPlan(store: Store, plan: Plan): Promise<void> {
 }
 
 /**
- * Brings due_items in line with every obligation and every vault record that has an expiry date.
- * `only` limits the work to one source after an edit.
+ * Brings due_items in line with every dated source: obligations, vault expiries, purchase items
+ * (warranty, return window, service) and memos. `only` limits the work to one source after an
+ * edit; source ids are UUIDs, so the id alone identifies it (one purchase item owns three kinds).
  */
-export async function materialise(store: Store, today: string, only?: { sourceType: "OBLIGATION" | "VAULT_EXPIRY"; sourceId: string }) {
-  const t = await store.batchList(["obligations", "vault_records", "due_items"], { includeDeleted: true });
+export async function materialise(store: Store, today: string, only?: { sourceType?: SourceType; sourceId: string } | { sourceIds: string[] }) {
+  const t = await store.batchList(["obligations", "vault_records", "invoices", "purchase_items", "memos", "due_items"], { includeDeleted: true });
   const live = (rows: StoredRow[]) => rows.filter((r) => !r.deleted_at);
   const dueItems = live(t.due_items);
+  const ids = only ? new Set("sourceIds" in only ? only.sourceIds : [only.sourceId]) : null;
+  const mine = (r: StoredRow) => !ids || ids.has(r.id);
 
   const specs: DueSpec[] = [];
-  const obligations = t.obligations.filter((o) => !only || (only.sourceType === "OBLIGATION" && o.id === only.sourceId));
-  const records = t.vault_records.filter((r) => !only || (only.sourceType === "VAULT_EXPIRY" && r.id === only.sourceId));
-  for (const o of obligations) specs.push(...obligationSpecs(o, today));
-  for (const r of records) specs.push(...vaultExpirySpecs(r));
+  const invoices = new Map(t.invoices.map((i) => [i.id, i]));
+  for (const o of t.obligations.filter(mine)) specs.push(...obligationSpecs(o, today));
+  for (const r of t.vault_records.filter(mine)) specs.push(...vaultExpirySpecs(r));
+  for (const it of t.purchase_items.filter(mine)) specs.push(...purchaseItemSpecs(it, invoices.get(it.invoice_id), today));
+  for (const m of t.memos.filter(mine)) specs.push(...memoSpecs(m));
 
-  const existing = dueItems.filter((d) =>
-    only
-      ? d.source_type === only.sourceType && d.source_id === only.sourceId
-      : d.source_type === "OBLIGATION" || d.source_type === "VAULT_EXPIRY",
-  );
+  const known = new Set<string>(SOURCE_TYPES);
+  const existing = dueItems.filter((d) => (ids ? ids.has(d.source_id) : known.has(d.source_type)));
   // A source that was hard-removed from the sheet still has items; they get cancelled because nothing wants them.
   const plan = planChanges(specs, existing);
   await applyPlan(store, plan);

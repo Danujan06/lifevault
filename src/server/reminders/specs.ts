@@ -1,9 +1,13 @@
+import { todayIso } from "@/lib/format";
+import { warrantyExpiry } from "@/lib/warranty";
 import type { StoredRow } from "@/server/store/types";
-import { addMonthsIso } from "./dates";
+import { addMonthsIso, isValidIso } from "./dates";
 import { cardCycles, occurrences, parseDueRule, parseRecurrence } from "./recurrence";
 
-export type SourceType = "OBLIGATION" | "VAULT_EXPIRY";
-export type DueKind = "PAY" | "CONFIRM_DEBIT" | "STATEMENT" | "EXPIRY";
+export const SOURCE_TYPES = ["OBLIGATION", "VAULT_EXPIRY", "WARRANTY", "RETURN_WINDOW", "SERVICE", "MEMO"] as const;
+export type SourceType = (typeof SOURCE_TYPES)[number];
+export const DUE_KINDS = ["PAY", "CONFIRM_DEBIT", "STATEMENT", "EXPIRY", "WARRANTY_END", "RETURN_CLOSE", "SERVICE", "MEMO"] as const;
+export type DueKind = (typeof DUE_KINDS)[number];
 
 /** What a source says should exist on the timeline. The materialiser turns these into due_items rows. */
 export interface DueSpec {
@@ -83,4 +87,58 @@ export function vaultExpirySpecs(r: StoredRow): DueSpec[] {
       lowUrgency: false,
     },
   ];
+}
+
+/** Sri Lanka calendar date a row was added on: purchase reminders never start before it. */
+function addedOn(row: StoredRow): string {
+  const t = Date.parse(row.created_at);
+  return Number.isNaN(t) ? "0000-01-01" : todayIso(new Date(t));
+}
+
+function one(sourceType: SourceType, sourceId: string, kind: DueKind, cycleKey: string, title: string, dueDate: string): DueSpec {
+  return { sourceType, sourceId, kind, cycleKey, title, dueDate, seqNo: null, expectedAmount: "", currency: "", lowUrgency: false };
+}
+
+/**
+ * A purchase item produces up to three kinds of reminder, all with the item id as source:
+ *  - WARRANTY_END on the last day of cover (cycle "exp-<date>"), unless the warranty was claimed;
+ *  - RETURN_CLOSE on the return deadline (cycle "ret-<date>"), only while the window is still open;
+ *  - SERVICE every N months from the purchase date (cycle "svc-<n>", n counted from the purchase,
+ *    so changing the interval moves the same rows instead of duplicating them).
+ * Dates before the day the item was added are skipped, so entering an old receipt doesn't flood
+ * Home with overdue items.
+ */
+export function purchaseItemSpecs(item: StoredRow, invoice: StoredRow | undefined, today: string): DueSpec[] {
+  if (item.deleted_at || !invoice || invoice.deleted_at || !isValidIso(invoice.purchase_date)) return [];
+  const from = addedOn(item);
+  const name = item.item_name || "Item";
+  const out: DueSpec[] = [];
+
+  const expiry = warrantyExpiry(invoice.purchase_date, int(item.warranty_months));
+  if (expiry && !item.claimed_at && expiry >= from) {
+    out.push(one("WARRANTY", item.id, "WARRANTY_END", `exp-${expiry}`, `${name} warranty ends`, expiry));
+  }
+
+  const ret = item.return_deadline;
+  if (ret && isValidIso(ret) && ret >= from && ret >= today) {
+    out.push(one("RETURN_WINDOW", item.id, "RETURN_CLOSE", `ret-${ret}`, `Return window closes: ${name}`, ret));
+  }
+
+  const every = int(item.service_interval_months);
+  if (every > 0) {
+    const until = horizonEnd(today);
+    for (let n = 1; n < 600; n++) {
+      const due = addMonthsIso(invoice.purchase_date, n * every);
+      if (due > until) break;
+      if (due < from) continue;
+      out.push(one("SERVICE", item.id, "SERVICE", `svc-${n}`, `Service due: ${name}`, due));
+    }
+  }
+  return out;
+}
+
+/** A memo with a remind-on date gets one MEMO item on that day (cycle "rem-<date>"). */
+export function memoSpecs(m: StoredRow): DueSpec[] {
+  if (m.deleted_at || !m.remind_on || !isValidIso(m.remind_on)) return [];
+  return [one("MEMO", m.id, "MEMO", `rem-${m.remind_on}`, m.title || "Memo", m.remind_on)];
 }

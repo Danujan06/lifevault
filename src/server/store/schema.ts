@@ -5,7 +5,7 @@ import { BASE_COLUMNS } from "./types";
  * Columns are matched by name, so reordering them by hand in the sheet is safe.
  * New phases add tables/columns here; ensureSchema() adds whatever is missing.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const TABLE_COLUMNS = {
   _meta: ["key", "value"],
@@ -60,9 +60,9 @@ const TABLE_COLUMNS = {
     "tags",
   ],
   due_items: [
-    "source_type", // OBLIGATION | VAULT_EXPIRY
+    "source_type", // OBLIGATION | VAULT_EXPIRY | WARRANTY | RETURN_WINDOW | SERVICE | MEMO
     "source_id",
-    "kind", // PAY | CONFIRM_DEBIT | STATEMENT | EXPIRY
+    "kind", // PAY | CONFIRM_DEBIT | STATEMENT | EXPIRY | WARRANTY_END | RETURN_CLOSE | SERVICE | MEMO
     "cycle_key",
     "title",
     "due_date",
@@ -75,6 +75,23 @@ const TABLE_COLUMNS = {
     "resolved_at",
   ],
   payments: ["due_item_id", "obligation_id", "paid_on", "amount", "currency", "note"],
+  // v4: Purchases, warranties and memos
+  invoices: ["store", "purchase_date", "total", "currency", "notes", "tags"],
+  purchase_items: [
+    "invoice_id",
+    "item_name",
+    "brand",
+    "model",
+    "serial_no",
+    "price",
+    "warranty_months",
+    "warranty_expiry", // computed from the invoice's purchase date; kept for reading the sheet by hand
+    "return_deadline",
+    "service_interval_months",
+    "claimed_at", // YYYY-MM-DD of a warranty claim; overrides the expiry
+    "notes",
+  ],
+  memos: ["title", "body", "secure_body" /* encrypted */, "remind_on", "pinned", "tags"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type TableName = keyof typeof TABLE_COLUMNS;
