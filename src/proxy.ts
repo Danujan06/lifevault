@@ -10,7 +10,7 @@ import { signUnlock, verifySession, verifyUnlock } from "@/server/auth/tokens";
  *  4. slides the PIN-unlock cookie forward while the user is active
  */
 
-const PUBLIC_PAGES = new Set(["/login", "/offline"]);
+const PUBLIC_PAGES = new Set(["/login", "/offline", "/privacy"]);
 const PUBLIC_API = ["/api/auth/", "/api/health", "/api/lock", "/api/dev/"];
 const SESSION_ONLY_PAGES = new Set(["/lock", "/setup-pin"]);
 const SESSION_ONLY_API = new Set(["/api/unlock", "/api/pin"]);
