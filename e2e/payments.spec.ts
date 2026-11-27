@@ -160,3 +160,16 @@ test("the timeline APIs need an unlocked session", async ({ page }) => {
     expect((await page.request.get(path)).status(), path).toBe(423);
   }
 });
+
+test("on a phone the amount box has room next to the currency", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phone-only layout check");
+  await signInWithPin(page);
+  await goto(page, "/payments/new");
+  const currency = (await page.getByLabel("Currency").boundingBox())!;
+  const amount = page.getByRole("textbox", { name: "Amount" });
+  const box = (await amount.boundingBox())!;
+  expect(currency.width).toBeLessThan(110);
+  expect(box.width).toBeGreaterThan(120);
+  await amount.fill("4500");
+  await expect(amount).toHaveValue("4500");
+});

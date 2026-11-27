@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiRequestError } from "@/lib/api";
 import { todayIso } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { CURRENCIES, DEFAULT_PAY_OFFSETS, OBLIGATION_META, OBLIGATION_TYPES, type ObligationType } from "@/lib/payment-meta";
 import { errorMessage, useVaultList, withConfirmation } from "@/features/vault/api";
 import { useWarningConfirm } from "@/features/vault/dialogs";
@@ -181,7 +182,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
                 {!varies && <RequiredMark />}
               </Label>
               <div className="flex gap-2">
-                <select id="currency" name="currency" defaultValue={obligation?.currency ?? "LKR"} className={`${selectClass} w-24 shrink-0`} aria-label="Currency">
+                <select id="currency" name="currency" defaultValue={obligation?.currency ?? "LKR"} className={cn(selectClass, "w-24 shrink-0 px-2")} aria-label="Currency">
                   {CURRENCIES.map((c) => (
                     <option key={c}>{c}</option>
                   ))}
@@ -194,7 +195,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
                   placeholder={varies ? "Varies" : "4500"}
                   disabled={varies}
                   aria-required={!varies}
-                  className="h-11 md:h-9"
+                  className="h-11 min-w-0 flex-1 md:h-9"
                   {...inv("amount")}
                 />
               </div>
