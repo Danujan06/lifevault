@@ -1,19 +1,25 @@
-name: CI
+name: CI/CD
+
+# Every push and pull request runs the checks. Deployment to Vercel happens only after
+# all checks pass: pushes to main go to production, pull requests get a preview URL.
+# Vercel's own Git auto-deploy is turned off in vercel.json, so this is the only way in.
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
+    name: Lint, types, unit tests, audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +35,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   e2e:
+    name: E2E (desktop Chromium + iPhone WebKit)
     runs-on: ubuntu-latest
     needs: check
     steps:
@@ -48,3 +55,60 @@ jobs:
           name: playwright-traces
           path: test-results/
           retention-days: 7
+
+  deploy:
+    name: Deploy to Vercel (${{ github.event_name == 'push' && 'production' || 'preview' }})
+    runs-on: ubuntu-latest
+    needs: [check, e2e]
+    # Pull requests from forks never get secrets, so skip them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    environment:
+      name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'production' || 'preview' }}
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_ENV: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'production' || 'preview' }}
+    steps:
+      - name: Check Vercel is configured
+        id: cfg
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::notice::Skipping deploy: add VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID repository secrets (see docs/DEPLOY.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install Vercel CLI
+        if: steps.cfg.outputs.ready == 'true'
+        run: npm install --global vercel@67
+      - name: Pull Vercel settings and env vars
+        if: steps.cfg.outputs.ready == 'true'
+        run: vercel pull --yes --environment="$VERCEL_ENV" --token="$VERCEL_TOKEN"
+      - name: Build
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          if [ "$VERCEL_ENV" = "production" ]; then
+            vercel build --prod --token="$VERCEL_TOKEN"
+          else
+            vercel build --token="$VERCEL_TOKEN"
+          fi
+      - name: Deploy
+        id: deploy
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          if [ "$VERCEL_ENV" = "production" ]; then
+            url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          else
+            url=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed to $url" >> "$GITHUB_STEP_SUMMARY"

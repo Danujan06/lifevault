@@ -26,7 +26,7 @@ Follow [docs/SETUP-GOOGLE.md](docs/SETUP-GOOGLE.md), then set `LV_STORE=sheets` 
 
 ## Deploy
 
-[docs/DEPLOY.md](docs/DEPLOY.md) (Vercel) and [docs/IPHONE.md](docs/IPHONE.md) (installing on the iPhone).
+[docs/DEPLOY.md](docs/DEPLOY.md) (GitHub Actions runs every check, then deploys to Vercel: `main` → production, pull requests → preview) and [docs/IPHONE.md](docs/IPHONE.md) (installing on the iPhone).
 
 ## Commands
 
