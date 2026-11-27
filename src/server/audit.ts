@@ -1,0 +1,53 @@
+import "server-only";
+import { getStore } from "@/server/store";
+
+export type AuditAction =
+  | "login.success"
+  | "login.denied"
+  | "login.dev"
+  | "logout"
+  | "logout.everywhere"
+  | "pin.set"
+  | "pin.changed"
+  | "pin.unlock"
+  | "pin.failed"
+  | "pin.lockout";
+
+export interface AuditContext {
+  ip?: string;
+  userAgent?: string;
+}
+
+export function auditContextFrom(req: Request): AuditContext {
+  const fwd = req.headers.get("x-forwarded-for");
+  return {
+    ip: fwd ? fwd.split(",")[0].trim() : (req.headers.get("x-real-ip") ?? ""),
+    userAgent: (req.headers.get("user-agent") ?? "").slice(0, 200),
+  };
+}
+
+/**
+ * Appends an audit entry. `detail` must never contain secret values.
+ * Failures are swallowed (and reported without details) so auditing can't break sign-in.
+ */
+export async function audit(
+  action: AuditAction,
+  ctx: AuditContext,
+  extra: { entityType?: string; entityId?: string; detail?: string } = {},
+): Promise<void> {
+  try {
+    const store = await getStore();
+    await store.insert("audit_log", [
+      {
+        action,
+        entity_type: extra.entityType ?? "",
+        entity_id: extra.entityId ?? "",
+        ip: ctx.ip ?? "",
+        user_agent: ctx.userAgent ?? "",
+        detail: (extra.detail ?? "").slice(0, 300),
+      },
+    ]);
+  } catch {
+    console.error(`audit write failed for ${action}`);
+  }
+}
