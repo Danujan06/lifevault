@@ -27,6 +27,8 @@ const R = "vault_records";
 const F = "secure_fields";
 const A = "attachments";
 export const OWNER_VAULT = "vault_record";
+/** Which table each attachment owner type lives in. */
+const OWNER_TABLES: Record<string, string> = { vault_record: R, payment: "payments" };
 
 const bool = (v: string) => v === "true";
 const list = (v: string) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : []);
@@ -282,8 +284,10 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
       filename: string;
       bytes: Buffer;
     }): Promise<AttachmentDTO> {
-      if (args.ownerType !== OWNER_VAULT) throw new ValidationError("Unsupported attachment owner");
-      await requireRecord(args.ownerId);
+      const ownerTable = OWNER_TABLES[args.ownerType];
+      if (!ownerTable) throw new ValidationError("Unsupported attachment owner");
+      const owner = await store.get(ownerTable, args.ownerId);
+      if (!owner || owner.deleted_at) throw new NotFoundError(ownerTable, args.ownerId);
       if (args.bytes.length === 0) throw new ValidationError("The file is empty");
       if (args.bytes.length > MAX_UPLOAD_BYTES) throw new ValidationError("Files must be 4 MB or smaller");
       const type = sniffType(args.bytes);
@@ -314,6 +318,11 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
         await blobs.remove(blobId).catch(() => undefined);
         throw err;
       }
+    },
+
+    async listAttachments(ownerType: string, ownerIds: string[]): Promise<AttachmentDTO[]> {
+      const ids = new Set(ownerIds);
+      return (await store.list(A)).filter((a) => a.owner_type === ownerType && ids.has(a.owner_id)).map(toAttachmentDTO);
     },
 
     async getAttachment(id: string): Promise<{ meta: AttachmentDTO; bytes: Buffer }> {

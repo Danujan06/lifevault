@@ -5,7 +5,7 @@ import { BASE_COLUMNS } from "./types";
  * Columns are matched by name, so reordering them by hand in the sheet is safe.
  * New phases add tables/columns here; ensureSchema() adds whatever is missing.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const TABLE_COLUMNS = {
   _meta: ["key", "value"],
@@ -36,6 +36,45 @@ const TABLE_COLUMNS = {
     "file_key", // encrypted per-file data key
     "sha256", // of the stored ciphertext
   ],
+  // v3: Payments and the reminder timeline
+  obligations: [
+    "type", // INSURANCE | LOAN | CREDIT_CARD | UTILITY | SUBSCRIPTION | TAX | RENEWAL | CUSTOM
+    "title",
+    "provider",
+    "amount",
+    "amount_varies",
+    "currency",
+    "recurrence", // JSON, see reminders/recurrence.ts
+    "start_date", // first due date tracked by LifeVault
+    "end_date",
+    "total_installments",
+    "installments_paid_before", // already paid before tracking started
+    "reminder_offsets",
+    "auto_debit",
+    "vault_record_id",
+    "card_last4",
+    "statement_day",
+    "due_rule", // JSON for credit cards
+    "status", // ACTIVE | PAUSED | ENDED
+    "notes",
+    "tags",
+  ],
+  due_items: [
+    "source_type", // OBLIGATION | VAULT_EXPIRY
+    "source_id",
+    "kind", // PAY | CONFIRM_DEBIT | STATEMENT | EXPIRY
+    "cycle_key",
+    "title",
+    "due_date",
+    "seq_no",
+    "expected_amount",
+    "currency",
+    "low_urgency",
+    "status", // OPEN | DONE | SKIPPED | CANCELLED
+    "snoozed_until",
+    "resolved_at",
+  ],
+  payments: ["due_item_id", "obligation_id", "paid_on", "amount", "currency", "note"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type TableName = keyof typeof TABLE_COLUMNS;

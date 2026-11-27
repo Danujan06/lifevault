@@ -7,9 +7,18 @@ import { vault } from "@/server/vault";
 import { ATTACHMENT_KINDS, MAX_UPLOAD_BYTES } from "@/server/vault/model";
 
 const meta = z.object({
-  ownerType: z.literal("vault_record"),
+  ownerType: z.enum(["vault_record", "payment"]),
   ownerId: z.string().uuid(),
   kind: z.enum(ATTACHMENT_KINDS).default("DOCUMENT"),
+});
+
+const listQuery = z.object({ ownerType: z.enum(["vault_record", "payment"]), ownerId: z.string().uuid() });
+
+/** GET ?ownerType=payment&ownerId=<id> -> that owner's attachments (metadata only). */
+export const GET = route(async (req: NextRequest) => {
+  await requireApi(req);
+  const q = listQuery.parse({ ownerType: req.nextUrl.searchParams.get("ownerType"), ownerId: req.nextUrl.searchParams.get("ownerId") });
+  return NextResponse.json({ attachments: await (await vault()).listAttachments(q.ownerType, [q.ownerId]) });
 });
 
 /** multipart/form-data: file, ownerType, ownerId, kind */

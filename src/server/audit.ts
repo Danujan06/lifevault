@@ -23,7 +23,15 @@ export type AuditAction =
   | "secret.reveal_denied"
   | "attachment.upload"
   | "attachment.view"
-  | "attachment.delete";
+  | "attachment.delete"
+  | "obligation.create"
+  | "obligation.update"
+  | "obligation.delete"
+  | "due.pay"
+  | "due.done"
+  | "due.skip"
+  | "due.snooze"
+  | "due.reopen";
 
 export interface AuditContext {
   ip?: string;
