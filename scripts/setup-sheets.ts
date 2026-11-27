@@ -12,12 +12,9 @@ import { sheets as sheetsApi } from "@googleapis/sheets";
 import { drive as driveApi } from "@googleapis/drive";
 import { GoogleSheetsApi } from "../src/server/google/google-sheets-api";
 import { SheetsStore } from "../src/server/store/sheets-store";
+import { loadEnvLocal, setEnvVars } from "./lib/env-file";
 
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  /* optional */
-}
+loadEnvLocal();
 
 const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, LV_SPREADSHEET_ID } = process.env;
 if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET || !GOOGLE_REFRESH_TOKEN) {
@@ -66,7 +63,6 @@ if (stray?.properties?.sheetId !== undefined) {
   });
 }
 
-console.log("\nSchema applied. Add these to .env.local and Vercel:\n");
-console.log(`LV_SPREADSHEET_ID=${spreadsheetId}`);
-if (rootFolder) console.log(`LV_DRIVE_FOLDER_ID=${rootFolder}`);
+setEnvVars({ LV_SPREADSHEET_ID: spreadsheetId, ...(rootFolder ? { LV_DRIVE_FOLDER_ID: rootFolder } : {}) });
+console.log(`\nSchema applied. Saved LV_SPREADSHEET_ID${rootFolder ? " and LV_DRIVE_FOLDER_ID" : ""} to .env.local.`);
 console.log(`\nOpen it: https://docs.google.com/spreadsheets/d/${spreadsheetId}`);

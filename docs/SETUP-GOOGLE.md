@@ -35,38 +35,30 @@ Authorized redirect URIs (add all that apply):
 ```
 http://localhost:3000/api/auth/callback/google
 http://localhost:8765/oauth2callback
-https://<your-project>.vercel.app/api/auth/callback/google
+https://lifevault-pearl.vercel.app/api/auth/callback/google
 ```
 
 (Add the Vercel URL after your first deploy; you can edit the list any time.)
 
 Copy the **Client ID** and **Client secret**.
 
-## 4. Local `.env.local`
+## 4–6. Connect (one script)
 
-If you haven't yet: `npm run keys:gen -- --dev`. Then edit `.env.local`:
+In the project folder:
 
-```
-LV_ALLOWED_EMAIL=<your gmail address>
-GOOGLE_CLIENT_ID=<client id>
-GOOGLE_CLIENT_SECRET=<client secret>
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\google-connect.ps1
 ```
 
-## 5. Get the data refresh token
+It asks for your Gmail address, Client ID and Client secret, then:
 
-```
-npm run google:auth
-```
+1. opens Google's consent page for the data access token (`drive.file`) and saves `GOOGLE_REFRESH_TOKEN`,
+2. creates **LifeVault/** in your Drive with **LifeVault DB** (the spreadsheet), **Files/** and **Backups/**, and saves their ids,
+3. copies the Google values to Vercel (`npm run vercel:env`).
 
-Open the printed URL, pick your account, approve. The terminal prints `GOOGLE_REFRESH_TOKEN=...`; add it to `.env.local`.
+Everything is written to `.env.local` and sent to Vercel directly; secrets are never printed. Safe to re-run: existing values are kept, and an existing spreadsheet is only re-checked.
 
-## 6. Create the spreadsheet and Drive folder
-
-```
-npm run setup:sheets
-```
-
-This creates **LifeVault/** in your Drive with **LifeVault DB** (the spreadsheet), **Files/** and **Backups/**, and prints `LV_SPREADSHEET_ID` and `LV_DRIVE_FOLDER_ID`. Add both to `.env.local`.
+The individual steps are also available: `npx tsx scripts/google-setup.ts`, `npm run google:auth`, `npm run setup:sheets`, `npm run vercel:env`.
 
 ## 7. Try it locally against Google
 

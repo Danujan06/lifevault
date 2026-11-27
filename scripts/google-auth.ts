@@ -6,17 +6,15 @@
  *
  * Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.local, and
  * http://localhost:8765/oauth2callback added to the OAuth client's "Authorized redirect URIs".
- * Prints GOOGLE_REFRESH_TOKEN: put it in .env.local and in Vercel. Never commit it.
+ * Saves GOOGLE_REFRESH_TOKEN to .env.local (never printed). `npm run vercel:env` copies it to Vercel.
  */
+import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
 import { CodeChallengeMethod, OAuth2Client } from "google-auth-library";
+import { loadEnvLocal, setEnvVars } from "./lib/env-file";
 
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  /* optional */
-}
+loadEnvLocal();
 
 const PORT = 8765;
 const REDIRECT = `http://localhost:${PORT}/oauth2callback`;
@@ -53,19 +51,24 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "text/plain" }).end("Done. You can close this tab and return to the terminal.");
     if (!tokens.refresh_token) {
       console.error("\nGoogle did not return a refresh token. Remove LifeVault's access at https://myaccount.google.com/permissions and run again.");
+      process.exitCode = 1;
     } else {
-      console.log("\nAdd this to .env.local and to your Vercel project (Settings -> Environment Variables):\n");
-      console.log(`GOOGLE_REFRESH_TOKEN=${tokens.refresh_token}\n`);
+      setEnvVars({ GOOGLE_REFRESH_TOKEN: tokens.refresh_token });
+      console.log("\nSaved GOOGLE_REFRESH_TOKEN to .env.local.");
     }
   } catch {
     res.writeHead(500).end("Token exchange failed. Check the terminal.");
-    console.error("Token exchange failed. Check the client id/secret and the redirect URI.");
+    console.error("Token exchange failed. Check the client id/secret and that the redirect URI is registered.");
+    process.exitCode = 1;
   } finally {
     server.close();
   }
 });
 
 server.listen(PORT, () => {
-  console.log("Open this URL in your browser and approve access:\n");
+  console.log("Your browser should open Google's consent page. If it doesn't, open this URL:\n");
   console.log(url + "\n");
+  if (process.platform === "win32") {
+    spawn("rundll32", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" }).unref();
+  }
 });

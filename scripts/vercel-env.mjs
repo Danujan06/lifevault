@@ -13,6 +13,18 @@ import { createInterface } from "node:readline/promises";
 
 const ENVS = "production,preview";
 
+// Values you set up locally (Google ids/tokens, allowed email) are taken from .env.local
+// so they never have to be typed or shown. Generated secrets are never read from it.
+const FROM_LOCAL = new Set(["LV_ALLOWED_EMAIL", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN", "LV_SPREADSHEET_ID", "LV_DRIVE_FOLDER_ID"]);
+const local = {};
+try {
+  const { parseEnv } = await import("node:util");
+  const { readFileSync } = await import("node:fs");
+  Object.assign(local, parseEnv(readFileSync(".env.local", "utf8")));
+} catch {
+  /* no .env.local */
+}
+
 function vercel(args, input) {
   // On Windows npx is a .cmd file and needs a shell. Pass one command string (args are fixed
   // names and flags, never user input; values always go through stdin).
@@ -75,6 +87,10 @@ const asks = [
 for (const [name, label, sensitive] of asks) {
   if (exists(name)) {
     console.log(`  = ${name} already set, kept`);
+    continue;
+  }
+  if (FROM_LOCAL.has(name) && local[name]) {
+    add(name, local[name], sensitive);
     continue;
   }
   const value = (await rl.question(`  ${label}: `)).trim();
