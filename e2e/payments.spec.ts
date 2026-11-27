@@ -138,6 +138,8 @@ test("a document expiring soon shows on Home and links to renewal", async ({ pag
   await expect(page).toHaveURL(new RegExp(`/vault/${record.id}/edit$`));
   await page.getByLabel("Expiry date").fill(day(375));
   await page.getByRole("button", { name: "Save changes" }).click();
+  // Wait for the app's own redirect, so it doesn't race the next navigation.
+  await expect(page).toHaveURL(new RegExp(`/vault/${record.id}$`));
   await goto(page, "/");
   await expect(page.getByTestId("due-row").filter({ hasText: "Revenue licence" })).toHaveCount(0);
 });
