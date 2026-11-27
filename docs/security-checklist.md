@@ -2,6 +2,22 @@
 
 Reviewed at the end of every phase against the OWASP Top 10 (2021). ✅ done · ⏳ later phase · ➖ not applicable.
 
+## Phase 3 (Payments and reminder timeline) — reviewed 28/11/2026
+
+| OWASP | Check | Status | Notes |
+|---|---|---|---|
+| A01 Access control | Obligation, due-item, dashboard and attachment-listing routes all call `requireApi` | ✅ | e2e: a locked session gets 423 on `/api/obligations`, `/api/dashboard` and `/api/due`. |
+| | Payment proofs reuse the attachment pipeline (owner must exist, unlocked session to view) | ✅ | Owner types are an allow-list (`vault_record`, `payment`). |
+| A03 Injection | All inputs validated with zod (dates are real calendar dates, amounts are plain decimals, card last-4 is exactly 4 digits) | ✅ | Stored JSON (`recurrence`, `due_rule`) is parsed defensively; hand-edited bad JSON falls back to safe defaults. |
+| A04 Insecure design | Only the last 4 card digits can be stored; notes on obligations and payments go through the card-number guard | ✅ | Unit-tested. |
+| | History can't be rewritten by edits: paid/skipped items are never changed by the materialiser | ✅ | Unit-tested. |
+| A09 Logging | Audit: obligation create/update/delete, pay, done, skip, snooze (with date), undo | ✅ | Amounts aren't logged. |
+
+### Known limitations / follow-ups
+
+- The daily top-up runs on the first request of the day; until notifications (Phase 5) nothing runs if you don't open the app.
+- Custom RRULE schedules aren't supported (not needed so far).
+
 ## Phase 2 (Vault) — reviewed 28/11/2026
 
 | OWASP | Check | Status | Notes |

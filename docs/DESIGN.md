@@ -1,6 +1,6 @@
 # LifeVault — Design (v2: single user · Next.js · Google Sheets · Vercel)
 
-Status: **Approved** · Phases 1–2 built · Last updated: 28/11/2026
+Status: **Approved** · Phases 1–3 built · Last updated: 28/11/2026
 
 LifeVault is a personal life-admin assistant: what I need to remember (numbers, documents, purchases), where the proof is (photos, PDFs, receipts), and what I need to do and when (pay, renew, claim). The guiding rule: **the app reduces what I have to remember; it must not become another thing to maintain.**
 
@@ -227,11 +227,15 @@ Materialisation also runs right after any create/edit of a dated record, so the 
 | `EVERY_N_MONTHS` | `n`, anchor = `start_date` | anchor + k·n months, clamped. |
 | `YEARLY` | `month`, `day` | 29 Feb → 28 Feb in non-leap years. |
 | `ONCE` | `date` | Single item. |
-| `RRULE` | RFC 5545 string | Escape hatch, evaluated in Asia/Colombo. |
+| `RRULE` | RFC 5545 string | *Not built (yet).* The four named patterns cover every case so far; add only if a real need appears. |
 
 - Always computed **from the anchor**, never from the previous occurrence (31 Jan → 28 Feb → 31 Mar, no drift).
 - **Credit cards:** two items per cycle sharing a `cycle_key`: `STATEMENT` on `statement_day`, and `PAY`/`CONFIRM_DEBIT` on a fixed day (rolled into the next month when it falls before the statement day) or *statement date + N days*.
 - **Installments:** `seq_no` 1..N, stop at count or `end_date`; progress = paid / total; remaining = total − paid.
+- *(Built in Phase 3)* **Where tracking starts:** `start_date` is "the next due date LifeVault should remind you about", not when the bill started years ago, so adding an old bill never floods the dashboard with overdue items. Loans also store `installments_paid_before`, so numbering continues ("15 of 60") and progress is right.
+- *(Built in Phase 3)* **Daily top-up without a cron:** the first API request of each day (Sri Lanka time) re-runs the materialiser for all sources and stores `settings.materialised_on`. This keeps the 13-month horizon full and picks up hand edits in the sheet. The Phase 5 cron will call the same code.
+- *(Built in Phase 3)* **Paused/ended obligations** have their open items cancelled; resuming reopens the same rows (same `cycle_key`), so nothing is duplicated.
+- *(Built in Phase 3)* **Document expiries** use `cycle_key = exp-<date>`: renewing (a new expiry date) cancels the old open item and creates a new one, while a handled ("done") expiry stays in history.
 - **Auto-debit:** kind `CONFIRM_DEBIT` ("Confirm it was debited"), shown one urgency level lower.
 - **Other dated sources:** vault `expiry_date` → `EXPIRY` (default offsets 90/30/7/0); warranty → `WARRANTY_END` (30/7); return deadline → `RETURN_CLOSE` (3/1/0); service interval → `SERVICE`; memo `remind_on` → `MEMO` (0).
 
@@ -240,6 +244,7 @@ Materialisation also runs right after any create/edit of a dated record, so the 
 - **Mark paid:** appends a `payments` row (date, amount, optional proof photo), sets the due item `DONE`. The next occurrence already exists, so it becomes the head automatically.
 - **Done / Skip:** set status, record `resolved_at`.
 - **Snooze:** sets `snoozed_until` (tomorrow, +3 days, next week, or a date). The due date doesn't change, so it still counts as overdue.
+- **Undo:** every pay/done/skip shows an Undo action; it reopens the item and removes the recorded payment.
 - **Urgency badges:** overdue · ≤ 3 days · ≤ 7 days · later (auto-debit one level lower).
 
 ### 4.5 Renewal view
