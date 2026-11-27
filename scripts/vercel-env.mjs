@@ -14,11 +14,12 @@ import { createInterface } from "node:readline/promises";
 const ENVS = "production,preview";
 
 function vercel(args, input) {
-  const res = spawnSync("npx", ["--yes", "vercel@67", ...args], {
-    input,
-    encoding: "utf8",
-    shell: process.platform === "win32",
-  });
+  // On Windows npx is a .cmd file and needs a shell. Pass one command string (args are fixed
+  // names and flags, never user input; values always go through stdin).
+  const res =
+    process.platform === "win32"
+      ? spawnSync(`npx --yes vercel@67 ${args.join(" ")}`, { input, encoding: "utf8", shell: true })
+      : spawnSync("npx", ["--yes", "vercel@67", ...args], { input, encoding: "utf8" });
   return { ok: res.status === 0, out: `${res.stdout ?? ""}${res.stderr ?? ""}` };
 }
 
