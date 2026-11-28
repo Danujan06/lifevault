@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Camera, ExternalLink, Eye, FileText, Link2, Loader2, Lock, Paperclip, Trash2, Upload, X } from "lucide-react";
+import { Camera, ExternalLink, Eye, FileText, Link2, Loader2, Lock, Paperclip, ScanLine, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { addLink, errorMessage, uploadAttachment, vaultKeys, withConfirmation, type AttachmentDTO } from "./api";
 import { AttachmentViewer } from "./attachment-viewer";
 import { useWarningConfirm } from "./dialogs";
+import { ScanDialog } from "./scan-dialog";
 
 function sizeText(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -46,6 +47,7 @@ export function FilePickers({
 }) {
   const pick = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
+  const [scanning, setScanning] = useState(false);
   const handle = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
@@ -63,6 +65,11 @@ export function FilePickers({
         <Paperclip />
         Choose file
       </Button>
+      <Button type="button" variant="outline" size={compact ? "sm" : "default"} disabled={disabled} onClick={() => setScanning(true)}>
+        <ScanLine />
+        Scan pages
+      </Button>
+      <ScanDialog open={scanning} onOpenChange={setScanning} onDone={(pdf) => onFiles([pdf])} />
       {onLink && (
         <Button type="button" variant="outline" size={compact ? "sm" : "default"} disabled={disabled} onClick={onLink}>
           <Link2 />
