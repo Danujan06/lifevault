@@ -4,7 +4,7 @@
  * - Navigations go to the network; if offline, the /offline page is shown.
  * - Push: shows the daily digest (titles and counts only) and opens the app on tap.
  */
-const VERSION = "lv-shell-v3";
+const VERSION = "lv-shell-v4";
 const SHELL = ["/offline", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {

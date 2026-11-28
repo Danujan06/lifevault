@@ -1,8 +1,8 @@
-// Renders the app icons (indigo keyhole) from SVG with sharp. Run: npm run icons
+// Renders the app icons (teal keyhole) from SVG with sharp. Run: npm run icons
 import { mkdirSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 
-const INDIGO = "#3B47C4";
+const TEAL = "#0F6B6F"; // matches --primary (light) and the manifest theme_color
 
 /**
  * @param {object} o
@@ -16,7 +16,7 @@ function icon({ rounded, scale }) {
     <circle cx="${t(50)}" cy="${t(42)}" r="${13 * scale}" fill="#fff"/>
     <path d="M${t(44)} ${t(50)} L${t(40)} ${t(72)} Q${t(40)} ${t(75)} ${t(43)} ${t(75)} L${t(57)} ${t(75)} Q${t(60)} ${t(75)} ${t(60)} ${t(72)} L${t(56)} ${t(50)} Z" fill="#fff"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}">
-  <rect width="${s}" height="${s}" ${rounded ? 'rx="23"' : ""} fill="${INDIGO}"/>${keyhole}
+  <rect width="${s}" height="${s}" ${rounded ? 'rx="23"' : ""} fill="${TEAL}"/>${keyhole}
 </svg>`;
 }
 
