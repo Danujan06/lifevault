@@ -31,8 +31,12 @@ export function usePinned() {
   return useQuery({ queryKey: vaultKeys.pinned, queryFn: () => api<{ pinned: PinnedFieldDTO[] }>("/api/pinned").then((r) => r.pinned) });
 }
 
-export function revealField(id: string, purpose: "reveal" | "copy", pin?: string) {
-  return api<{ value: string }>(`/api/fields/${id}/reveal`, { method: "POST", body: { purpose, pin } }).then((r) => r.value);
+/** How a protected value is unlocked: the PIN, or a Face ID answer. */
+export type RevealAuth = { pin: string } | { passkey: unknown };
+
+export function revealField(id: string, purpose: "reveal" | "copy", auth?: string | RevealAuth) {
+  const extra = typeof auth === "string" ? { pin: auth } : (auth ?? {});
+  return api<{ value: string }>(`/api/fields/${id}/reveal`, { method: "POST", body: { purpose, ...extra } }).then((r) => r.value);
 }
 
 export async function uploadAttachment(

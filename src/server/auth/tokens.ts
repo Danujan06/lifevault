@@ -106,8 +106,11 @@ export async function openOAuthState(secret: string, token: string | undefined):
   }
 }
 
-/** A Face ID / passkey challenge, bound to the session and to what it's for (add or unlock). */
-export async function signWebAuthnChallenge(secret: string, c: { sid: string; challenge: string; purpose: "register" | "unlock" }): Promise<string> {
+/** What a Face ID challenge is for: adding a device, unlocking, or confirming instead of the PIN. */
+export type ChallengePurpose = "register" | "unlock" | "confirm";
+
+/** A Face ID / passkey challenge, bound to the session and to what it's for. */
+export async function signWebAuthnChallenge(secret: string, c: { sid: string; challenge: string; purpose: ChallengePurpose }): Promise<string> {
   return new SignJWT({ typ: "webauthn", ...c })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer(ISSUER)
@@ -116,7 +119,7 @@ export async function signWebAuthnChallenge(secret: string, c: { sid: string; ch
     .sign(deriveKey(secret, "webauthn"));
 }
 
-export async function verifyWebAuthnChallenge(secret: string, token: string | undefined, sid: string, purpose: "register" | "unlock"): Promise<string | null> {
+export async function verifyWebAuthnChallenge(secret: string, token: string | undefined, sid: string, purpose: ChallengePurpose): Promise<string | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, deriveKey(secret, "webauthn"), { issuer: ISSUER, algorithms: ["HS256"] });

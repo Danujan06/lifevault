@@ -58,7 +58,7 @@
      (#04d9ff on white is ~1.7:1). In dark mode both are the neon itself. Amber stays "due soon". */
   --brand: #04d9ff;
   --brand-foreground: #03141c;
-  --background: oklch(0.975 0.008 230);
+  --background: oklch(0.975 0.004 240);
   --foreground: oklch(0.17 0.02 240);
   --card: oklch(1 0 0 / 42%);
   --card-foreground: oklch(0.17 0.02 240);
@@ -77,9 +77,10 @@
   --glass-highlight: oklch(1 0 0 / 85%);
   --glass-lowlight: oklch(1 0 0 / 30%);
   --glass-shadow: 0 10px 36px oklch(0.3 0.08 240 / 14%), 0 1px 2px oklch(0 0 0 / 5%);
-  --ambient-1: oklch(0.84 0.14 215 / 60%);
-  --ambient-2: oklch(0.75 0.13 275 / 42%);
-  --ambient-3: oklch(0.85 0.1 175 / 40%);
+  /* Calm backdrop: barely-there cool tints, enough for the glass to read as glass. */
+  --ambient-1: oklch(0.88 0.04 225 / 45%);
+  --ambient-2: oklch(0.9 0.025 260 / 35%);
+  --ambient-3: oklch(0.92 0.02 200 / 30%);
   --success: oklch(0.55 0.13 150);
   --warning: #f59e0b;
   --secondary: oklch(0.95 0.01 230 / 70%);
@@ -108,7 +109,7 @@
 }
 
 .dark {
-  --background: oklch(0.14 0.02 240);
+  --background: oklch(0.155 0.01 250);
   --foreground: oklch(0.97 0.005 230);
   --card: oklch(1 0 0 / 7%);
   --card-foreground: oklch(0.97 0.005 230);
@@ -126,9 +127,9 @@
   --glass-highlight: oklch(1 0 0 / 18%);
   --glass-lowlight: oklch(1 0 0 / 5%);
   --glass-shadow: 0 10px 36px oklch(0 0 0 / 50%), 0 1px 2px oklch(0 0 0 / 30%);
-  --ambient-1: oklch(0.62 0.15 220 / 40%);
-  --ambient-2: oklch(0.5 0.16 275 / 32%);
-  --ambient-3: oklch(0.55 0.11 180 / 24%);
+  --ambient-1: oklch(0.45 0.05 230 / 35%);
+  --ambient-2: oklch(0.4 0.04 265 / 28%);
+  --ambient-3: oklch(0.42 0.03 200 / 20%);
   --success: oklch(0.7 0.14 150);
   --warning: #fbbf24;
   --secondary: oklch(1 0 0 / 8%);
@@ -189,6 +190,22 @@
     textarea {
       font-size: 16px !important;
     }
+  }
+  /* iPhone Safari gives date/time fields a built-in minimum width, so they poke out of narrow
+     cards, and an empty one collapses. Let them shrink to the box and keep their height. */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"] {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.5em;
   }
 }
 

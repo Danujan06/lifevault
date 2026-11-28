@@ -11,7 +11,7 @@ import type { NextRequest, NextResponse } from "next/server";
 import { env } from "@/server/env";
 import { getSetting, setSetting } from "@/server/settings";
 import { cookieName, cookieOptions, isSecureUrl, readCookie, allCookieNames } from "./cookies";
-import { signWebAuthnChallenge, verifyWebAuthnChallenge } from "./tokens";
+import { signWebAuthnChallenge, verifyWebAuthnChallenge, type ChallengePurpose } from "./tokens";
 
 /**
  * Face ID / Touch ID unlock with passkeys (WebAuthn, platform authenticator, user verification
@@ -65,12 +65,12 @@ function origins(req: NextRequest): string[] {
 
 const rpId = (req: NextRequest) => req.nextUrl.hostname;
 
-async function setChallenge(res: NextResponse, req: NextRequest, sid: string, challenge: string, purpose: "register" | "unlock") {
+async function setChallenge(res: NextResponse, req: NextRequest, sid: string, challenge: string, purpose: ChallengePurpose) {
   const secure = isSecureUrl(req.nextUrl);
   res.cookies.set(cookieName("webauthn", secure), await signWebAuthnChallenge(env().LV_SESSION_SECRET, { sid, challenge, purpose }), cookieOptions("webauthn", secure));
 }
 
-async function takeChallenge(req: NextRequest, sid: string, purpose: "register" | "unlock") {
+async function takeChallenge(req: NextRequest, sid: string, purpose: ChallengePurpose) {
   return verifyWebAuthnChallenge(env().LV_SESSION_SECRET, readCookie(req.cookies, "webauthn"), sid, purpose);
 }
 
@@ -121,7 +121,8 @@ export async function finishRegistration(req: NextRequest, sid: string, response
   return toDTO(entry);
 }
 
-export async function unlockOptions(req: NextRequest, res: NextResponse, sid: string) {
+/** A Face ID challenge for unlocking, or for confirming it's you instead of typing the PIN. */
+export async function authOptions(req: NextRequest, res: NextResponse, sid: string, purpose: "unlock" | "confirm" = "unlock") {
   const list = await listPasskeys();
   if (!list.length) return null;
   const options = await generateAuthenticationOptions({
@@ -129,12 +130,17 @@ export async function unlockOptions(req: NextRequest, res: NextResponse, sid: st
     allowCredentials: list.map((p) => ({ id: p.id, transports: p.transports })),
     userVerification: "required",
   });
-  await setChallenge(res, req, sid, options.challenge, "unlock");
+  await setChallenge(res, req, sid, options.challenge, purpose);
   return options;
 }
 
-export async function finishUnlock(req: NextRequest, sid: string, response: AuthenticationResponseJSON): Promise<boolean> {
-  const challenge = await takeChallenge(req, sid, "unlock");
+export const unlockOptions = (req: NextRequest, res: NextResponse, sid: string) => authOptions(req, res, sid, "unlock");
+
+export const finishUnlock = (req: NextRequest, sid: string, response: AuthenticationResponseJSON) => verifyPasskey(req, sid, response, "unlock");
+
+/** Checks a Face ID answer against the challenge issued for `purpose` (each challenge works once per cookie). */
+export async function verifyPasskey(req: NextRequest, sid: string, response: AuthenticationResponseJSON, purpose: "unlock" | "confirm"): Promise<boolean> {
+  const challenge = await takeChallenge(req, sid, purpose);
   if (!challenge) return false;
   const list = await listPasskeys();
   const p = list.find((x) => x.id === response.id);

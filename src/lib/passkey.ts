@@ -71,4 +71,15 @@ export async function unlockWithFaceId(options: AuthOptions) {
   localStorage.setItem(DEVICE_KEY, response.id);
 }
 
+/** Face ID instead of the PIN for a protected value: returns the answer for the server to check. */
+export async function confirmWithFaceId(): Promise<unknown> {
+  const { options } = await api<{ options: AuthOptions }>("/api/passkeys/confirm-options", { method: "POST" });
+  return startAuthentication({ optionsJSON: options });
+}
+
+/** Face ID dismissed or cancelled (as opposed to an error worth reporting). */
+export function isCancelled(err: unknown): boolean {
+  return err instanceof Error && (err.name === "NotAllowedError" || err.name === "AbortError");
+}
+
 export type { AuthOptions, RegOptions };

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ApiRequestError } from "@/lib/api";
 import { copySecret } from "@/lib/clipboard";
-import { revealField } from "./api";
+import { confirmWithFaceId, hasDevicePasskey, isCancelled } from "@/lib/passkey";
+import { revealField, type RevealAuth } from "./api";
 import { PinDialog } from "./dialogs";
 
 export const REVEAL_SECONDS = 30;
@@ -24,7 +25,11 @@ export function pinError(err: unknown): string | null {
   return "Couldn't get the value. Check your connection.";
 }
 
-/** Reveal (auto-hides after 30 s) and copy for one secure field, with the PIN prompt when required. */
+/**
+ * Reveal (auto-hides after 30 s) and copy for one secure field. A field marked "Ask for PIN"
+ * first asks for Face ID on a phone where it's set up (Apple's passkey sheet on iPhone, then
+ * the scan); if that's cancelled or fails, the PIN box appears as before.
+ */
 export function useSecret(field: { id: string; label: string; requirePin: boolean }) {
   const [value, setValue] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -55,8 +60,9 @@ export function useSecret(field: { id: string; label: string; requirePin: boolea
     setSecondsLeft(0);
   }
 
-  async function doCopy(pin?: string) {
-    const { autoClear } = await copySecret(() => revealField(field.id, "copy", pin));
+  /** `auth` may be a promise (Face ID): the clipboard write still starts inside the tap. */
+  async function doCopy(auth?: string | RevealAuth | (() => Promise<RevealAuth>)) {
+    const { autoClear } = await copySecret(async () => revealField(field.id, "copy", typeof auth === "function" ? await auth() : auth));
     toast.success(`${field.label} copied`, {
       description: autoClear ? "The clipboard is cleared after 60 seconds." : undefined,
     });
@@ -64,6 +70,15 @@ export function useSecret(field: { id: string; label: string; requirePin: boolea
 
   async function reveal() {
     if (value) return hide();
+    if (field.requirePin && hasDevicePasskey()) {
+      try {
+        show(await revealField(field.id, "reveal", { passkey: await confirmWithFaceId() }));
+      } catch (err) {
+        if (!isCancelled(err)) toast.error("Face ID didn't work. Enter your PIN.");
+        setPinFor("reveal");
+      }
+      return;
+    }
     if (field.requirePin) return setPinFor("reveal");
     try {
       show(await revealField(field.id, "reveal"));
@@ -73,6 +88,15 @@ export function useSecret(field: { id: string; label: string; requirePin: boolea
   }
 
   async function copy() {
+    if (field.requirePin && hasDevicePasskey()) {
+      try {
+        await doCopy(async () => ({ passkey: await confirmWithFaceId() }));
+      } catch (err) {
+        if (!isCancelled(err)) toast.error("Face ID didn't work. Enter your PIN.");
+        setPinFor("copy");
+      }
+      return;
+    }
     if (field.requirePin) return setPinFor("copy");
     try {
       await doCopy();
