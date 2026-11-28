@@ -76,6 +76,8 @@ test("calendar feed: secret link works without signing in, and stops when turned
   await signInWithPin(page);
   await apiPost(page, "/api/obligations", { type: "INSURANCE", title: "Car insurance", amount: "48500", startDate: day(5), recurrence: { type: "YEARLY" } });
   await goto(page, "/settings");
+  // The feed is an advanced option, folded away by default.
+  await page.getByTestId("advanced-settings").locator("summary").click();
   const card = page.getByTestId("calendar-feed-card");
   await card.getByRole("button", { name: "Create calendar link" }).click();
   const url = await card.getByLabel("Calendar link").inputValue();

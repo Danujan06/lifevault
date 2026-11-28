@@ -1,6 +1,6 @@
 "use client";
 
-import { Laptop, Lock, LogOut, Moon, ScanFace, ShieldOff, Smartphone, Sun, Timer, Trash2 } from "lucide-react";
+import { ChevronRight, Laptop, Lock, LogOut, Moon, ScanFace, ShieldOff, Smartphone, Sun, Timer, Trash2 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -31,11 +31,10 @@ export function SettingsClient({ email, storeKind, timezone, currency }: Props) 
   return (
     <div className="space-y-4">
       <NotificationsCard />
-      <CalendarFeedCard />
       <AppearanceCard />
       <AutoLockCard />
-      <PinCard />
       <FaceIdCard />
+      <PinCard />
       <Card>
         <CardHeader>
           <CardTitle>Account</CardTitle>
@@ -71,6 +70,15 @@ export function SettingsClient({ email, storeKind, timezone, currency }: Props) 
         </CardContent>
       </Card>
       <InstallCard />
+      <details className="group" data-testid="advanced-settings">
+        <summary className="text-muted-foreground hover:text-foreground flex h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium">
+          <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
+          Advanced: calendar feed
+        </summary>
+        <div className="pt-2">
+          <CalendarFeedCard />
+        </div>
+      </details>
       <Card>
         <CardHeader>
           <CardTitle>About</CardTitle>
@@ -132,6 +140,7 @@ function AppearanceCard() {
 
 function PinCard() {
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   // Uncontrolled inputs (see unlock form): typing before hydration isn't lost.
   const [ready, setReady] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -150,6 +159,7 @@ function PinCard() {
       await api("/api/pin", { method: "PUT", body: { pin, currentPin } });
       toast.success("PIN changed");
       formEl.reset();
+      setEditing(false);
     } catch (err) {
       toast.error(err instanceof ApiRequestError ? err.message : "Couldn't change the PIN");
     } finally {
@@ -164,7 +174,12 @@ function PinCard() {
         <CardDescription>Unlocks LifeVault when it locks (see Auto-lock). Five wrong PINs sign you out.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={save} method="post" className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        {!editing ? (
+          <Button variant="outline" className="h-11" onClick={() => setEditing(true)}>
+            Change PIN
+          </Button>
+        ) : (
+        <form onSubmit={save} method="post" className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
           <div className="space-y-2">
             <Label htmlFor="current-pin">
               Current PIN
@@ -180,9 +195,13 @@ function PinCard() {
             <PinInput id="new-pin" name="pin" className="h-11 text-lg" />
           </div>
           <Button type="submit" className="h-11" disabled={!ready || busy}>
-            Change PIN
+            Save new PIN
+          </Button>
+          <Button type="button" variant="ghost" className="h-11" onClick={() => setEditing(false)}>
+            Cancel
           </Button>
         </form>
+        )}
       </CardContent>
     </Card>
   );

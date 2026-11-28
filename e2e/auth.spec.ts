@@ -75,9 +75,10 @@ test("sign out everywhere invalidates the session", async ({ page }) => {
 test("PIN can be changed from Settings", async ({ page }) => {
   await signInWithPin(page);
   await goto(page, "/settings");
+  await page.getByRole("button", { name: "Change PIN" }).click();
   await page.getByLabel("Current PIN").fill(PIN);
   await page.getByLabel("New PIN").fill("135790");
-  await page.getByRole("button", { name: "Change PIN" }).click();
+  await page.getByRole("button", { name: "Save new PIN" }).click();
   await expect(page.getByText("PIN changed")).toBeVisible();
   await lock(page);
   await page.getByLabel("PIN").fill("135790");
