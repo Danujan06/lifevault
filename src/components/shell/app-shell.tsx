@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Lock, Menu, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -8,6 +8,7 @@ import { Brand, BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { CommandPalette, usePaletteShortcut } from "./command-palette";
 import { IdleLock, lockNow } from "./idle-lock";
 import { InstallHint } from "./install-hint";
 import { backTarget, BOTTOM_NAV_LEFT, BOTTOM_NAV_RIGHT, isActive, MENU_NAV, SIDEBAR_FOOTER, SIDEBAR_NAV, type NavItem } from "./nav";
@@ -20,7 +21,9 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
   const [collapsed, setCollapsed] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const back = backTarget(pathname);
+  usePaletteShortcut(setSearchOpen);
 
   useEffect(() => {
     // Restores a UI preference from localStorage after hydration (not server-known).
@@ -55,11 +58,29 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
             </Button>
           )}
         </div>
-        <div className="p-3">
+        <div className="space-y-2 p-3">
           <Button className={cn("w-full", collapsed && "px-0")} onClick={() => setCaptureOpen(true)} aria-label="Quick capture">
             <Plus />
             {!collapsed && "New"}
           </Button>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search"
+            title="Search (Ctrl+K)"
+            className={cn(
+              "text-muted-foreground hover:bg-sidebar-accent flex h-9 w-full items-center gap-2 rounded-md border px-2.5 text-sm",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            <Search className="size-4 shrink-0" />
+            {!collapsed && (
+              <>
+                <span className="flex-1 text-left">Search</span>
+                <kbd className="bg-muted rounded px-1.5 text-[10px] font-medium">Ctrl K</kbd>
+              </>
+            )}
+          </button>
         </div>
         <nav className="flex-1 space-y-1 px-3">
           {SIDEBAR_NAV.map((item) => (
@@ -100,6 +121,9 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
               <Brand className="pl-3" />
             )}
             <div className="flex items-center">
+              <Button variant="ghost" size="icon" className="size-11" onClick={() => setSearchOpen(true)} aria-label="Search">
+                <Search />
+              </Button>
               <Button variant="ghost" size="icon" className="size-11" onClick={() => lockNow(pathname)} aria-label="Lock now">
                 <Lock />
               </Button>
@@ -150,6 +174,7 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
       </nav>
 
       <QuickCapture open={captureOpen} onOpenChange={setCaptureOpen} />
+      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
 
       {/* Phone menu: the pages that don't fit in the bottom bar */}
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
