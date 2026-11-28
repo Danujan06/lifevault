@@ -1,6 +1,6 @@
 "use client";
 
-import { CreditCard, FileText, ListTodo, ShoppingBag, StickyNote } from "lucide-react";
+import { CreditCard, FileText, ListTodo, ShoppingBag, StickyNote } from "@/components/icons";
 import Link from "next/link";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 

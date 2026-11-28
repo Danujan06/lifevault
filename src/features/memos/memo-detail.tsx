@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { AlarmClock, ArrowLeft, Check, Eye, EyeOff, Pencil, Pin, Trash2 } from "lucide-react";
+import { AlarmClock, ArrowLeft, Check, Eye, EyeOff, Pencil, Pin, Trash2 } from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";

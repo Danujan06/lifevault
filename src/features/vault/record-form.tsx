@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { FileText, Plus, X } from "lucide-react";
+import { FileText, Plus, X } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -348,7 +348,7 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
         </p>
       )}
       {/* On phones the actions stick just above the bottom nav so Save is always reachable. */}
-      <div className="bg-background/95 sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 -mx-4 flex gap-2 border-t px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+      <div className="max-md:glass sticky bottom-[calc(4.5rem+max(0.75rem,env(safe-area-inset-bottom)))] z-30 flex gap-2 rounded-2xl border p-2 md:static md:rounded-none md:border-0 md:p-0">
         <Button type="submit" size="lg" className="h-12 flex-1 text-base sm:flex-none" disabled={!ready || busy}>
           {busy ? "Saving…" : mode === "create" ? "Save" : "Save changes"}
         </Button>

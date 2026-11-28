@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, ExternalLink, Loader2, Share2, X } from "lucide-react";
+import { Download, ExternalLink, Loader2, Share2, X } from "@/components/icons";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";

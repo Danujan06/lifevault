@@ -1,6 +1,6 @@
 "use client";
 
-import { AlarmClock, Lock, Paperclip, Pin, Plus, Search, StickyNote } from "lucide-react";
+import { AlarmClock, Lock, Paperclip, Pin, Plus, Search, StickyNote } from "@/components/icons";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";

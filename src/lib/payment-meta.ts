@@ -7,14 +7,14 @@ import {
   RefreshCcw,
   ShieldCheck,
   Zap,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 
 /** Shared by the browser and the server. */
 export const OBLIGATION_TYPES = ["INSURANCE", "LOAN", "CREDIT_CARD", "UTILITY", "SUBSCRIPTION", "TAX", "RENEWAL", "CUSTOM"] as const;
 export type ObligationType = (typeof OBLIGATION_TYPES)[number];
 
-export const OBLIGATION_META: Record<ObligationType, { label: string; icon: LucideIcon; hint: string }> = {
+export const OBLIGATION_META: Record<ObligationType, { label: string; icon: AppIcon; hint: string }> = {
   INSURANCE: { label: "Insurance premium", icon: ShieldCheck, hint: "Life, health, vehicle, home" },
   LOAN: { label: "Loan / lease / installments", icon: Landmark, hint: "Fixed number of payments" },
   CREDIT_CARD: { label: "Credit card", icon: CreditCard, hint: "Statement and payment dates" },

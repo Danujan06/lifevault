@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarCheck, Pin } from "lucide-react";
+import { CalendarClock, CalendarCheck, Pin } from "@/components/icons";
 import type { Metadata } from "next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ComingUpList, TodayList } from "@/features/payments/home-timeline";

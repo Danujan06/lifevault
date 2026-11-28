@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Camera, ExternalLink, Eye, FileText, Link2, Loader2, Lock, Paperclip, ScanLine, Trash2, Upload, X } from "lucide-react";
+import { Camera, ExternalLink, Eye, FileText, Link2, Loader2, Lock, Paperclip, ScanLine, Trash2, Upload, X } from "@/components/icons";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import {

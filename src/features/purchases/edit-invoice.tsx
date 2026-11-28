@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons";
 import Link from "next/link";
 import { useInvoice } from "./api";
 import { InvoiceForm } from "./invoice-form";

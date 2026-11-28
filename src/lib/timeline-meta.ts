@@ -1,10 +1,10 @@
-import { FileText, ListTodo, ShieldCheck, StickyNote, Undo2, Wrench, type LucideIcon } from "lucide-react";
+import { FileText, ListTodo, ShieldCheck, StickyNote, Undo2, Wrench, type AppIcon } from "@/components/icons";
 import { OBLIGATION_META, type ObligationType } from "./payment-meta";
 
 type SourceKind = ObligationType | "DOCUMENT" | "PURCHASE" | "MEMO" | "TASK";
 
 /** Icon and label for a timeline item, from what produced it. */
-export function timelineMeta(item: { sourceKind: SourceKind; kind: string }): { icon: LucideIcon; label: string } {
+export function timelineMeta(item: { sourceKind: SourceKind; kind: string }): { icon: AppIcon; label: string } {
   switch (item.sourceKind) {
     case "DOCUMENT":
       return { icon: FileText, label: "Document expiry" };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, BellOff, Send, Share, SquarePlus, Trash2 } from "lucide-react";
+import { Bell, BellOff, Send, Share, SquarePlus, Trash2 } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isIos, isStandalone } from "@/components/shell/install-hint";

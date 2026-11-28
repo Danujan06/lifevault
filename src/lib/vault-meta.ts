@@ -8,14 +8,14 @@ import {
   Landmark,
   ReceiptText,
   ShieldCheck,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 
 /** Shared by the browser and the server (no server-only imports here). */
 export const CATEGORIES = ["IDENTITY", "TAX", "INSURANCE", "VEHICLE", "PROPERTY", "BANKING", "EDUCATION", "MEDICAL", "OTHER"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-export const CATEGORY_META: Record<Category, { label: string; icon: LucideIcon; hint: string }> = {
+export const CATEGORY_META: Record<Category, { label: string; icon: AppIcon; hint: string }> = {
   IDENTITY: { label: "Identity", icon: BadgeCheck, hint: "NIC, passport, driving licence" },
   TAX: { label: "Tax", icon: ReceiptText, hint: "TIN, tax files" },
   INSURANCE: { label: "Insurance", icon: ShieldCheck, hint: "Life, health, vehicle, home policies" },

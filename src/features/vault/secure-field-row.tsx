@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, Eye, EyeOff, Lock, MoreHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
+import { Copy, Eye, EyeOff, Lock, MoreHorizontal, Pin, PinOff, Trash2 } from "@/components/icons";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";

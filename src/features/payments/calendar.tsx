@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "@/components/icons";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatIsoDate, todayIso } from "@/lib/format";

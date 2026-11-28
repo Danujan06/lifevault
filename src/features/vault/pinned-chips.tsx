@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Lock } from "lucide-react";
+import { Copy, Lock } from "@/components/icons";
 import Link from "next/link";
 import { usePinned, type PinnedFieldDTO } from "./api";
 import { useSecret } from "./use-secret";

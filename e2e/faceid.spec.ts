@@ -1,0 +1,37 @@
+import { devices, expect, test } from "@playwright/test";
+import { lock, PIN, resetStore, signInWithPin } from "./helpers";
+
+// Chrome's virtual authenticator stands in for Face ID (a platform authenticator that verifies the
+// user). Chromium only: the DevTools protocol it needs isn't available in WebKit.
+test.skip(({ browserName }) => browserName !== "chromium", "virtual authenticator is Chromium-only");
+test.use({ ...devices["Pixel 7"] }); // a phone: Face ID is only offered on touch screens
+
+test.beforeEach(async ({ request, baseURL }) => {
+  await resetStore(request, baseURL!);
+});
+
+test("Face ID: add it in Settings, then one tap on the lock screen unlocks", async ({ page, context }) => {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+
+  await signInWithPin(page);
+  await page.goto("/settings");
+  const card = page.getByTestId("faceid-card");
+  await card.getByRole("button", { name: /Turn on/ }).click();
+  await card.getByLabel("Confirm with your PIN").fill(PIN);
+  await card.getByRole("button", { name: "Continue" }).click();
+  await card.getByTestId("faceid-confirm").click();
+  await expect(card).toContainText("This device");
+
+  await lock(page);
+  // Nothing is asked automatically (that is what made iOS show its passkey sheet); the big
+  // Face ID button does it in one tap.
+  const faceId = page.getByTestId("faceid-unlock");
+  await expect(faceId).toBeVisible();
+  await expect(page.getByRole("button", { name: "Unlock with PIN" })).toBeVisible();
+  await faceId.click();
+  await expect(page).toHaveURL(/\/settings$/);
+});

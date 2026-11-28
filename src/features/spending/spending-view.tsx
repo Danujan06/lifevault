@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "@/components/icons";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";

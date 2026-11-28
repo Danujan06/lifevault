@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Lock, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search } from "@/components/icons";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -56,7 +56,7 @@ export function AppShell({ children, idleMinutes, awaySeconds }: { children: Rea
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          "bg-sidebar text-sidebar-foreground sticky top-0 hidden h-dvh shrink-0 flex-col border-r transition-[width] duration-200 md:flex",
+          "bg-sidebar text-sidebar-foreground sticky top-0 hidden h-dvh shrink-0 flex-col border-r backdrop-blur-2xl backdrop-saturate-150 transition-[width] duration-200 md:flex",
           collapsed ? "w-16" : "w-60",
         )}
         aria-label="Main navigation"
@@ -121,7 +121,7 @@ export function AppShell({ children, idleMinutes, awaySeconds }: { children: Rea
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone top bar: back button on inner pages; brand + menu on top-level pages */}
-        <header className="bg-background/90 pt-safe sticky top-0 z-30 border-b backdrop-blur md:hidden">
+        <header className="glass pt-safe sticky top-0 z-30 border-b md:hidden">
           <div className="flex h-12 items-center justify-between gap-2 pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))]">
             {back ? (
               <Link
@@ -162,15 +162,15 @@ export function AppShell({ children, idleMinutes, awaySeconds }: { children: Rea
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 pt-4 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] md:px-8 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pt-8 md:pb-10">
+        <main className="mx-auto w-full max-w-5xl flex-1 pt-4 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] md:px-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pt-8 md:pb-10">
           <InstallHint />
           {children}
         </main>
       </div>
 
-      {/* Phone bottom nav */}
+      {/* Phone bottom nav: a floating glass tab bar, like iOS */}
       <nav
-        className="bg-background/95 pb-safe pl-safe pr-safe fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur md:hidden"
+        className="glass fixed inset-x-[max(0.75rem,env(safe-area-inset-left))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-[1.75rem] border md:hidden"
         aria-label="Main navigation"
       >
         <div className="grid h-16 grid-cols-5 items-stretch">
@@ -181,7 +181,7 @@ export function AppShell({ children, idleMinutes, awaySeconds }: { children: Rea
             <button
               type="button"
               onClick={() => setCaptureOpen(true)}
-              className="bg-primary text-primary-foreground flex size-12 -translate-y-3 items-center justify-center rounded-full shadow-lg active:scale-95"
+              className="bg-brand text-brand-foreground glow flex size-12 items-center justify-center rounded-full transition-transform active:scale-95"
               aria-label="Quick capture"
             >
               <Plus className="size-6" />
@@ -198,7 +198,7 @@ export function AppShell({ children, idleMinutes, awaySeconds }: { children: Rea
 
       {/* Phone menu: the pages that don't fit in the bottom bar */}
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="bottom" className="pb-safe mx-auto max-w-lg rounded-t-2xl">
+        <SheetContent side="bottom" className="pb-safe mx-auto max-w-lg rounded-t-[1.75rem]">
           <SheetHeader>
             <SheetTitle>Menu</SheetTitle>
           </SheetHeader>
@@ -248,10 +248,12 @@ function BottomLink({ item, active }: { item: NavItem; active: boolean }) {
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={cn("flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium", active ? "text-primary" : "text-muted-foreground")}
+      className={cn("flex items-center justify-center p-1 text-[11px] font-medium", active ? "text-primary" : "text-muted-foreground")}
     >
-      <Icon className="size-5" />
-      {item.label}
+      <span className={cn("flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-[1.25rem] transition-colors", active && "bg-primary/12")}>
+        <Icon className="size-5" />
+        {item.label}
+      </span>
     </Link>
   );
 }

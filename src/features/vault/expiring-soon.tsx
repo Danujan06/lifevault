@@ -1,6 +1,6 @@
 "use client";
 
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@/components/icons";
 import Link from "next/link";
 import { CATEGORY_META } from "@/lib/vault-meta";
 import { useItems } from "@/features/purchases/api";

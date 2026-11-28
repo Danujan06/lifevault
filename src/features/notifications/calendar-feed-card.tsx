@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, Copy, RefreshCw, XCircle } from "lucide-react";
+import { CalendarPlus, Copy, RefreshCw, XCircle } from "@/components/icons";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";

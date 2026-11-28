@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, ScanFace } from "lucide-react";
+import { Lock, ScanFace } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import { PinInput } from "@/components/pin-input";
 import { Button } from "@/components/ui/button";
@@ -17,17 +17,38 @@ export function UnlockForm({ next, email, faceId }: { next: string; email: strin
 
   // Face ID is offered only on the device it was added on (and only if the server still has it).
   const [bio, setBio] = useState<string | null>(null);
-  const tried = useRef(false);
-  // A fresh challenge is fetched ahead of the tap, so the tap goes straight to the Face ID prompt.
-  const options = useRef<Promise<AuthOptions> | null>(null);
+  /**
+   * The challenge, fetched as soon as the lock screen opens. iOS only goes straight to the Face ID
+   * scan when the request comes directly from a tap; asked any other way (on page load, or after
+   * waiting for the network) it shows a "Sign in with your passkey?" sheet first. So nothing is
+   * asked automatically, and the tap uses this ready challenge with no waiting in between.
+   */
+  const challenge = useRef<AuthOptions | null>(null);
+  const pending = useRef<Promise<AuthOptions> | null>(null);
 
-  async function faceIdUnlock(auto = false) {
+  function fetchChallenge() {
+    challenge.current = null;
+    pending.current = prepareUnlock();
+    pending.current.then(
+      (o) => (challenge.current = o),
+      (err) => {
+        if (err instanceof ApiRequestError && err.code === "NOT_FOUND") {
+          forgetDevicePasskey();
+          setBio(null);
+        }
+      },
+    );
+  }
+
+  async function faceIdUnlock() {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      const opts = await (options.current ?? prepareUnlock());
-      options.current = null;
+      // Normally ready: request Face ID right inside the tap. Only if the network was slow do we
+      // wait (and iOS may then show its confirmation sheet once).
+      const opts = challenge.current ?? (await (pending.current ?? prepareUnlock()));
+      challenge.current = null;
       await unlockWithFaceId(opts);
       window.location.replace(next);
     } catch (err) {
@@ -35,19 +56,15 @@ export function UnlockForm({ next, email, faceId }: { next: string; email: strin
         window.location.replace("/login");
         return;
       }
-      // Cancelled or blocked: quietly fall back to the PIN (say so only when the user tapped).
+      // Cancelled: quietly stay on the lock screen. Anything else: say so and offer the PIN.
       const cancelled = err instanceof Error && (err.name === "NotAllowedError" || err.name === "AbortError");
-      if (!auto && !cancelled) setError(`${biometricName()} didn't work. Enter your PIN.`);
+      if (!cancelled) setError(`${biometricName()} didn't work. Try again or enter your PIN.`);
       if (err instanceof ApiRequestError && err.code === "NOT_FOUND") {
         forgetDevicePasskey();
         setBio(null);
+      } else if (hasDevicePasskey()) {
+        fetchChallenge(); // each challenge works once
       }
-      // Each challenge works once: get the next one ready for the button.
-      if (hasDevicePasskey()) {
-        options.current = prepareUnlock();
-        options.current.catch(() => {});
-      }
-      inputRef.current?.focus();
     } finally {
       setBusy(false);
     }
@@ -58,13 +75,7 @@ export function UnlockForm({ next, email, faceId }: { next: string; email: strin
     setReady(true);
     if (faceId && hasDevicePasskey()) {
       setBio(biometricName());
-      // Try straight away; if the browser wants a tap first, the button is there.
-      options.current = prepareUnlock();
-      options.current.catch(() => {});
-      if (!tried.current) {
-        tried.current = true;
-        void faceIdUnlock(true);
-      }
+      fetchChallenge();
     } else {
       if (!faceId) forgetDevicePasskey();
       inputRef.current?.focus();
@@ -120,6 +131,16 @@ export function UnlockForm({ next, email, faceId }: { next: string; email: strin
           <h1 className="text-xl font-semibold">LifeVault is locked</h1>
           <p className="text-muted-foreground text-sm">{bio ? `Use ${bio} or enter your PIN.` : "Enter your PIN to continue."}</p>
         </div>
+        {bio && (
+          <>
+            {/* One tap goes straight to the Face ID scan (see faceIdUnlock). */}
+            <Button type="button" size="lg" className="h-14 w-full text-base" disabled={busy} onClick={() => faceIdUnlock()} data-testid="faceid-unlock">
+              <ScanFace className="size-6" />
+              Unlock with {bio}
+            </Button>
+            <p className="text-muted-foreground text-xs">or use your PIN</p>
+          </>
+        )}
         <label className="sr-only" htmlFor="pin">
           PIN
         </label>
@@ -129,15 +150,9 @@ export function UnlockForm({ next, email, faceId }: { next: string; email: strin
             {error}
           </p>
         )}
-        <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={!ready || busy}>
-          {busy ? "Unlocking…" : "Unlock"}
+        <Button type="submit" size="lg" variant={bio ? "outline" : "default"} className="h-12 w-full text-base" disabled={!ready || busy}>
+          {busy ? "Unlocking…" : bio ? "Unlock with PIN" : "Unlock"}
         </Button>
-        {bio && (
-          <Button type="button" variant="outline" size="lg" className="h-12 w-full text-base" disabled={busy} onClick={() => faceIdUnlock()} data-testid="faceid-unlock">
-            <ScanFace className="size-5" />
-            Unlock with {bio}
-          </Button>
-        )}
         <div className="text-muted-foreground text-xs">
           Signed in as {email}.{" "}
           <button type="button" onClick={signOut} className="text-foreground underline underline-offset-4">

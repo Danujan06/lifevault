@@ -1,6 +1,6 @@
 "use client";
 
-import { CreditCard, Plus } from "lucide-react";
+import { CreditCard, Plus } from "@/components/icons";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

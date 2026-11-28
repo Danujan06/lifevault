@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { AlarmClockOff, Check, MoreHorizontal, SkipForward } from "lucide-react";
+import { AlarmClockOff, Check, MoreHorizontal, SkipForward } from "@/components/icons";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";

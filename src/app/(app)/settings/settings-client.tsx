@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Laptop, Lock, LogOut, Moon, ScanFace, ShieldOff, Smartphone, Sun, Timer, Trash2 } from "lucide-react";
+import { ChevronRight, Laptop, Lock, LogOut, Moon, ScanFace, ShieldOff, Smartphone, Sun, Timer, Trash2 } from "@/components/icons";
 import { useTheme } from "next-themes";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";

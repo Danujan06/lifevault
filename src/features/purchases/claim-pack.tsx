@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, PackageOpen } from "lucide-react";
+import { Loader2, PackageOpen } from "@/components/icons";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";

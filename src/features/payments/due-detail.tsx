@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Check, FileText, Paperclip, Pencil, ShieldCheck, StickyNote } from "lucide-react";
+import { ArrowLeft, Check, FileText, Paperclip, Pencil, ShieldCheck, StickyNote } from "@/components/icons";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";

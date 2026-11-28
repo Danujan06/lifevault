@@ -9,6 +9,8 @@
   --color-foreground: var(--foreground);
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -51,73 +53,94 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  /* Teal theme with amber for "due soon" (the app icon stays indigo) */
-  --primary: oklch(0.46 0.09 195);
-  --primary-foreground: oklch(0.985 0 0);
+  /* Neon blue theme. --brand is the exact neon (#04d9ff) for fills, glows and the logo; in light
+     mode --primary is a deeper shade of the same blue so text and icons stay readable on white
+     (#04d9ff on white is ~1.7:1). In dark mode both are the neon itself. Amber stays "due soon". */
+  --brand: #04d9ff;
+  --brand-foreground: #03141c;
+  --background: oklch(0.975 0.008 230);
+  --foreground: oklch(0.17 0.02 240);
+  --card: oklch(1 0 0 / 62%);
+  --card-foreground: oklch(0.17 0.02 240);
+  --popover: oklch(1 0 0 / 80%);
+  --popover-foreground: oklch(0.17 0.02 240);
+  --primary: oklch(0.53 0.13 230);
+  --primary-foreground: oklch(0.99 0 0);
+  /* Glass */
+  --glass: oklch(1 0 0 / 55%);
+  --glass-strong: oklch(1 0 0 / 80%);
+  --glass-border: oklch(1 0 0 / 70%);
+  --glass-edge: oklch(0.17 0.02 240 / 8%);
+  --glass-highlight: oklch(1 0 0 / 90%);
+  --glass-shadow: 0 8px 32px oklch(0.35 0.08 230 / 12%);
+  --ambient-1: oklch(0.86 0.13 215 / 45%);
+  --ambient-2: oklch(0.8 0.1 270 / 30%);
   --success: oklch(0.55 0.13 150);
   --warning: #f59e0b;
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.95 0.01 230 / 70%);
+  --secondary-foreground: oklch(0.2 0.02 240);
+  --muted: oklch(0.94 0.01 230 / 70%);
+  --muted-foreground: oklch(0.48 0.02 240);
+  --accent: oklch(0.93 0.03 225 / 70%);
+  --accent-foreground: oklch(0.2 0.02 240);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.7 0.08 195);
+  --border: oklch(0.17 0.02 240 / 10%);
+  --input: oklch(0.17 0.02 240 / 14%);
+  --ring: oklch(0.75 0.13 220);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.46 0.09 195);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.95 0.025 195);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
+  --sidebar: oklch(1 0 0 / 50%);
+  --sidebar-foreground: oklch(0.17 0.02 240);
+  --sidebar-primary: oklch(0.53 0.13 230);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.86 0.1 215 / 35%);
+  --sidebar-accent-foreground: oklch(0.2 0.02 240);
+  --sidebar-border: oklch(0.17 0.02 240 / 8%);
   --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.72 0.1 195);
-  --primary-foreground: oklch(0.18 0.02 195);
+  --background: oklch(0.14 0.02 240);
+  --foreground: oklch(0.97 0.005 230);
+  --card: oklch(1 0 0 / 6%);
+  --card-foreground: oklch(0.97 0.005 230);
+  --popover: oklch(0.2 0.02 240 / 82%);
+  --popover-foreground: oklch(0.97 0.005 230);
+  --primary: #04d9ff;
+  --primary-foreground: #03141c;
+  --glass: oklch(0.22 0.02 240 / 45%);
+  --glass-strong: oklch(0.2 0.02 240 / 80%);
+  --glass-border: oklch(1 0 0 / 12%);
+  --glass-edge: oklch(1 0 0 / 6%);
+  --glass-highlight: oklch(1 0 0 / 14%);
+  --glass-shadow: 0 8px 32px oklch(0 0 0 / 45%);
+  --ambient-1: oklch(0.6 0.14 220 / 28%);
+  --ambient-2: oklch(0.45 0.14 275 / 22%);
   --success: oklch(0.7 0.14 150);
   --warning: #fbbf24;
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --secondary: oklch(1 0 0 / 8%);
+  --secondary-foreground: oklch(0.97 0.005 230);
+  --muted: oklch(1 0 0 / 7%);
+  --muted-foreground: oklch(0.74 0.015 235);
+  --accent: oklch(0.82 0.14 215 / 14%);
+  --accent-foreground: oklch(0.97 0.005 230);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.55 0.08 195);
+  --ring: oklch(0.82 0.14 215 / 70%);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.72 0.1 195);
-  --sidebar-primary-foreground: oklch(0.18 0.02 195);
-  --sidebar-accent: oklch(0.3 0.04 195);
+  --sidebar: oklch(0.2 0.02 240 / 45%);
+  --sidebar-foreground: oklch(0.97 0.005 230);
+  --sidebar-primary: #04d9ff;
+  --sidebar-primary-foreground: #03141c;
+  --sidebar-accent: oklch(0.82 0.14 215 / 14%);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
@@ -134,6 +157,19 @@
   body {
     @apply bg-background text-foreground font-sans;
     overscroll-behavior-y: none;
+  }
+  /* Soft neon glow behind everything, so the glass has something to blur. A fixed layer (not
+     background-attachment: fixed, which iOS Safari ignores). */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(40rem 32rem at 85% -5%, var(--ambient-1), transparent 70%),
+      radial-gradient(36rem 30rem at -10% 35%, var(--ambient-2), transparent 70%),
+      radial-gradient(34rem 28rem at 70% 110%, var(--ambient-1), transparent 70%);
   }
   /* iOS Safari zooms into inputs smaller than 16px; keep form controls at 16px on touch screens. */
   @media (pointer: coarse) {
@@ -156,4 +192,66 @@
 }
 @utility pr-safe {
   padding-right: env(safe-area-inset-right);
+}
+
+/* iPhone-style glass: translucent fill, background blur and saturation, a hairline edge with a
+   bright top highlight, and a soft shadow. */
+@utility glass {
+  background-color: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-color: var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 0 1px var(--glass-edge),
+    var(--glass-shadow);
+}
+/* Dialogs and sheets: more opaque so text over busy content stays readable. */
+@utility glass-strong {
+  background-color: var(--glass-strong);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  backdrop-filter: blur(32px) saturate(180%);
+  border-color: var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 0 1px var(--glass-edge),
+    var(--glass-shadow);
+}
+/* Cards: a lighter blur (there are many on one page). */
+@utility glass-card {
+  background-color: var(--card);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border-color: var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 0 1px var(--glass-edge),
+    0 2px 12px oklch(0 0 0 / 6%);
+}
+/* The neon glow on primary actions. */
+@utility glow {
+  box-shadow:
+    0 0 0 1px oklch(0.82 0.14 215 / 40%),
+    0 4px 20px oklch(0.82 0.14 215 / 45%);
+}
+
+/* People who ask the system for less transparency get solid surfaces. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: oklch(0.99 0.003 230);
+    --glass-strong: oklch(0.99 0.003 230);
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --sidebar: oklch(0.985 0.004 230);
+  }
+  .dark {
+    --glass: oklch(0.2 0.02 240);
+    --glass-strong: oklch(0.2 0.02 240);
+    --card: oklch(0.2 0.02 240);
+    --popover: oklch(0.2 0.02 240);
+    --sidebar: oklch(0.18 0.02 240);
+  }
+  body::before {
+    display: none;
+  }
 }

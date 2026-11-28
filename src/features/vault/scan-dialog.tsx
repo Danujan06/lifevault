@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, FileText, Loader2, Plus, X } from "lucide-react";
+import { Camera, FileText, Loader2, Plus, X } from "@/components/icons";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";

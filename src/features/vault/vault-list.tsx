@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Paperclip, Pin, Plus, Search } from "lucide-react";
+import { KeyRound, Paperclip, Pin, Plus, Search } from "@/components/icons";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";

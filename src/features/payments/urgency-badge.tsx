@@ -12,7 +12,7 @@ export function whenText(daysLeft: number, dueDate: string): string {
   return formatIsoDate(dueDate);
 }
 
-/** Colour-coded urgency: overdue red · within 3 days amber · within 7 days teal (primary) · later grey. */
+/** Colour-coded urgency: overdue red · within 3 days amber · within 7 days blue (primary) · later grey. */
 export function UrgencyBadge({ urgency, daysLeft, dueDate, className }: { urgency: Urgency; daysLeft: number; dueDate: string; className?: string }) {
   return (
     <Badge

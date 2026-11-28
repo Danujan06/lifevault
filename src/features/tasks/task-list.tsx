@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Clock, ListTodo, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
+import { Check, Clock, ListTodo, Pencil, Plus, Repeat, Trash2 } from "@/components/icons";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";

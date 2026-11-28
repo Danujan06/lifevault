@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2 } from "@/components/icons";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PinInput } from "@/components/pin-input";

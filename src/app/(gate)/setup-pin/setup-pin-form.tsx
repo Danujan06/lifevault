@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound } from "lucide-react";
+import { KeyRound } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { RequiredMark } from "@/components/form-bits";
 import { PinInput } from "@/components/pin-input";

@@ -8,13 +8,13 @@ import {
   Settings,
   ShoppingBag,
   StickyNote,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 
 export interface NavItem {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: AppIcon;
 }
 
 /** Desktop sidebar: everything. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, FileText, Paperclip, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, FileText, Paperclip, Pencil, Trash2 } from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";

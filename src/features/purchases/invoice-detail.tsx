@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Pencil, ShieldCheck, Trash2, Undo2, Wrench } from "lucide-react";
+import { ArrowLeft, Pencil, ShieldCheck, Trash2, Undo2, Wrench } from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";

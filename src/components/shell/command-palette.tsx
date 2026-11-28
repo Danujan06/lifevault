@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CreditCard, FileText, KeyRound, ListTodo, Loader2, Search, Settings, ShoppingBag, StickyNote, type LucideIcon } from "lucide-react";
+import { CalendarDays, CreditCard, FileText, KeyRound, ListTodo, Loader2, Search, Settings, ShoppingBag, StickyNote, type AppIcon } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -21,11 +21,11 @@ interface Entry {
   label: string;
   hint?: string;
   href: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   group: string;
 }
 
-const MODULE: Record<Hit["module"], { label: string; icon: LucideIcon }> = {
+const MODULE: Record<Hit["module"], { label: string; icon: AppIcon }> = {
   vault: { label: "Vault", icon: KeyRound },
   payments: { label: "Payments", icon: CreditCard },
   purchases: { label: "Purchases", icon: ShoppingBag },

@@ -1,6 +1,6 @@
 "use client";
 
-import { Paperclip, Plus, Search, ShoppingBag } from "lucide-react";
+import { Paperclip, Plus, Search, ShoppingBag } from "@/components/icons";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { selectClass } from "@/components/form-bits";
