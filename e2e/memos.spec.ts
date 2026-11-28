@@ -16,9 +16,7 @@ const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice
 test("a memo with a date appears on the timeline and can be marked done", async ({ page }) => {
   await signInWithPin(page);
 
-  // Quick add on Home is live.
-  await page.getByRole("link", { name: "Memo", exact: true }).first().click();
-  await expect(page).toHaveURL(/\/memos\/new$/);
+  await page.goto("/memos/new");
   await page.getByLabel("Title").fill("Renew gas cylinder");
   await page.getByLabel("Text", { exact: true }).fill("Litro dealer: 011 234 5678");
   await page.getByLabel("Remind me on").fill(day(3));

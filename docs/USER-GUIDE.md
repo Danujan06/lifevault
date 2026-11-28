@@ -44,7 +44,6 @@ Home is your daily overview:
 - **Overdue & due in 14 days.** Overdue items come first, shown in red with how many days late they are. Each row has **Pay** (for bills) or **Done** (for everything else), and a **⋯** menu with Snooze and Skip.
 - **Expiring in 60 days.** Documents and warranties about to run out.
 - **Pinned numbers.** Secure numbers you pinned, for one-tap copying.
-- **Quick add.** Shortcuts to add a Document, Payment, Purchase, Memo or To-do.
 
 Snoozed items disappear from Home until the snooze date, then come back.
 

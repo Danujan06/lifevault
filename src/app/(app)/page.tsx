@@ -1,6 +1,5 @@
-import { AlarmClock, CalendarClock, CreditCard, FileText, Pin, ShoppingBag, StickyNote } from "lucide-react";
+import { AlarmClock, CalendarClock, Pin } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AttentionList } from "@/features/payments/attention-list";
 import { ExpiringSoon } from "@/features/vault/expiring-soon";
@@ -31,25 +30,6 @@ export default function DashboardPage() {
           <PinnedChips />
         </DashCard>
       </div>
-
-      <section aria-labelledby="quick-add">
-        <h2 id="quick-add" className="text-muted-foreground mb-3 text-sm font-medium">
-          Quick add
-        </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            { label: "Document", icon: FileText, href: "/vault/new" },
-            { label: "Payment", icon: CreditCard, href: "/payments/new" },
-            { label: "Purchase", icon: ShoppingBag, href: "/purchases/new" },
-            { label: "Memo", icon: StickyNote, href: "/memos/new" },
-          ].map(({ label, icon: Icon, href }) => (
-            <Link key={label} href={href} className="bg-card hover:border-primary/40 flex items-center gap-2 rounded-xl border p-3 text-sm font-medium">
-              <Icon className="text-primary size-4" aria-hidden />
-              {label}
-            </Link>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
