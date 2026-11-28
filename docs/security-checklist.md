@@ -2,6 +2,15 @@
 
 Reviewed at the end of every phase against the OWASP Top 10 (2021). ✅ done · ⏳ later phase · ➖ not applicable.
 
+## Saved links — reviewed 28/11/2026
+
+| OWASP | Check | Status | Notes |
+|---|---|---|---|
+| A01 Access control | `POST /api/attachments/link` calls `requireApi`; owner type allow-list; owner must exist | ✅ | e2e: locked session → 423. |
+| A03 Injection / XSS | Only http(s) URLs (no `javascript:`/`data:`/`file:`), no userinfo, ≤ 2000 chars; rendered as `href` by React, `target=_blank rel=noopener noreferrer` | ✅ | Unit + e2e. |
+| A10 SSRF | The server never requests a saved address | ✅ | |
+| A09 Logging | `attachment.link` with the host only (URLs may carry private tokens) | ✅ | |
+
 ## To-dos and optional file encryption — reviewed 28/11/2026
 
 | OWASP | Check | Status | Notes |
