@@ -63,6 +63,8 @@ describe("calendar feed", () => {
     expect(full.match(/BEGIN:VALARM/g)).toHaveLength(4); // default 7,3,1,0
     const minimal = await calendarFeed(store, { today: "2026-11-28", origin: "https://lv.example", minimal: true });
     expect(minimal).toContain("SUMMARY:Car insurance\r\n");
-    expect(minimal).not.toContain("48");
+    // Check for the amount itself: the feed also has random UUIDs, which can contain "48" by chance.
+    expect(minimal).not.toMatch(/48\\?,?500/);
+    expect(minimal).not.toContain("LKR");
   });
 });
