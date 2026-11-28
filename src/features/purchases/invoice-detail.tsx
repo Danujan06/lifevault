@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { errorMessage } from "@/features/vault/api";
 import { AttachmentGrid } from "@/features/vault/attachments";
 import { claimItem, purchaseKeys, useInvoice, type PurchaseItemDTO } from "./api";
+import { ClaimPackButton } from "./claim-pack";
 import { WarrantyBadge, WarrantyBar } from "./warranty-bits";
 
 export function InvoiceDetail({ id }: { id: string }) {
@@ -107,14 +108,16 @@ export function InvoiceDetail({ id }: { id: string }) {
       <h2 className="pt-2 text-lg font-semibold">Items</h2>
       <ul className="space-y-4">
         {invoice.items.map((it) => (
-          <ItemCard key={it.id} item={it} files={itemAttachments[it.id] ?? []} highlighted={highlight === it.id} />
+          <ItemCard key={it.id} item={it} files={itemAttachments[it.id] ?? []} receipt={attachments} highlighted={highlight === it.id} />
         ))}
       </ul>
     </div>
   );
 }
 
-function ItemCard({ item, files, highlighted }: { item: PurchaseItemDTO; files: NonNullable<ReturnType<typeof useInvoice>["data"]>["attachments"]; highlighted: boolean }) {
+type Files = NonNullable<ReturnType<typeof useInvoice>["data"]>["attachments"];
+
+function ItemCard({ item, files, receipt, highlighted }: { item: PurchaseItemDTO; files: Files; receipt: Files; highlighted: boolean }) {
   const qc = useQueryClient();
   const [claimOpen, setClaimOpen] = useState(false);
   const sub = [item.brand, item.model].filter(Boolean).join(" ");
@@ -173,6 +176,7 @@ function ItemCard({ item, files, highlighted }: { item: PurchaseItemDTO; files: 
                 Withdraw claim
               </Button>
             )}
+            {item.warrantyMonths > 0 && <ClaimPackButton item={item} receipt={receipt} files={files} />}
           </div>
 
           <div>
