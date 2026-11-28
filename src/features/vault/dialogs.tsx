@@ -71,9 +71,11 @@ export function PinDialog({
   title,
   onOpenChange,
   onSubmit,
+  description = "This value needs your PIN every time.",
 }: {
   open: boolean;
   title: string;
+  description?: string;
   onOpenChange: (open: boolean) => void;
   onSubmit: (pin: string) => Promise<string | null>;
 }) {
@@ -108,7 +110,7 @@ export function PinDialog({
         >
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>This value needs your PIN every time.</DialogDescription>
+            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           <PinInput ref={ref} autoFocus aria-label="PIN" />
           {error && (

@@ -9,7 +9,7 @@ import { PinDialog } from "./dialogs";
 
 export const REVEAL_SECONDS = 30;
 
-function pinError(err: unknown): string | null {
+export function pinError(err: unknown): string | null {
   if (err instanceof ApiRequestError) {
     if (err.code === "SIGNED_OUT") {
       window.location.replace("/login");

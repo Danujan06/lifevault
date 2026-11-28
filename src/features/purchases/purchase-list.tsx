@@ -7,6 +7,7 @@ import { selectClass } from "@/components/form-bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatIsoDate, formatMoney } from "@/lib/format";
+import { normalise, matchesText } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { useItems, type PurchaseItemDTO } from "./api";
 import { WarrantyBadge, WarrantyBar } from "./warranty-bits";
@@ -23,8 +24,7 @@ type Filter = (typeof FILTERS)[number]["key"];
 export function matchesItem(i: PurchaseItemDTO, filter: Filter, year: string, q: string): boolean {
   if (filter !== "ALL" && i.status !== filter) return false;
   if (year && i.purchaseDate.slice(0, 4) !== year) return false;
-  const needle = q.trim().toLowerCase();
-  return !needle || [i.itemName, i.brand, i.model, i.store].some((s) => s.toLowerCase().includes(needle));
+  return matchesText(normalise(q.trim()), [i.itemName, i.brand, i.model, i.store]);
 }
 
 /** The inventory: every item bought, filterable by warranty state, year and text. */
@@ -74,7 +74,7 @@ export function PurchaseList() {
             className="h-11 pl-9 md:h-9"
           />
         </div>
-        <select value={year} onChange={(e) => setYear(e.target.value)} className={`${selectClass} sm:w-40`} aria-label="Year bought">
+        <select value={year} onChange={(e) => setYear(e.target.value)} className={cn(selectClass, "sm:w-40")} aria-label="Year bought">
           <option value="">Any year</option>
           {years.map((y) => (
             <option key={y} value={y}>

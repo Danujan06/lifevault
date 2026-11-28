@@ -317,7 +317,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Reminders and links</CardTitle>
-          <CardDescription>Notifications start in Phase 5; until then everything shows on Home and in the calendar.</CardDescription>
+          <CardDescription>Reminders show on Home, in the calendar and in the daily notification.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <fieldset className="space-y-2 sm:col-span-2">

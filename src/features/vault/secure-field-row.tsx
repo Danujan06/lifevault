@@ -9,12 +9,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { errorMessage, vaultKeys, type SecureFieldDTO } from "./api";
-import { useSecret } from "./use-secret";
+import { PinDialog } from "./dialogs";
+import { pinError, useSecret } from "./use-secret";
 
 export function SecureFieldRow({ field }: { field: SecureFieldDTO }) {
   const qc = useQueryClient();
   const s = useSecret(field);
   const [menu, setMenu] = useState(false);
+  const [unprotect, setUnprotect] = useState(false);
 
   async function update(body: Record<string, unknown>, done: string) {
     try {
@@ -24,6 +26,13 @@ export function SecureFieldRow({ field }: { field: SecureFieldDTO }) {
     } catch (err) {
       toast.error(errorMessage(err));
     }
+  }
+
+  function togglePin() {
+    setMenu(false);
+    // Turning protection off needs the PIN (the server enforces this too).
+    if (field.requirePin) setUnprotect(true);
+    else void update({ requirePin: true }, "PIN now required");
   }
 
   async function remove() {
@@ -60,6 +69,23 @@ export function SecureFieldRow({ field }: { field: SecureFieldDTO }) {
         <MoreHorizontal />
       </Button>
       {s.dialog}
+      <PinDialog
+        open={unprotect}
+        title={`Stop asking for PIN on ${field.label}`}
+        description="Enter your PIN to turn this protection off."
+        onOpenChange={setUnprotect}
+        onSubmit={async (pin) => {
+          try {
+            await api(`/api/fields/${field.id}`, { method: "PUT", body: { requirePin: false, pin } });
+            await qc.invalidateQueries({ queryKey: vaultKeys.all });
+            setUnprotect(false);
+            toast.success("PIN no longer required");
+            return null;
+          } catch (err) {
+            return pinError(err);
+          }
+        }}
+      />
       <Sheet open={menu} onOpenChange={setMenu}>
         <SheetContent side="bottom" className="pb-safe mx-auto max-w-md rounded-t-2xl">
           <SheetHeader>
@@ -73,7 +99,7 @@ export function SecureFieldRow({ field }: { field: SecureFieldDTO }) {
             <Button
               variant="outline"
               className="h-11 justify-start"
-              onClick={() => (setMenu(false), update({ requirePin: !field.requirePin }, field.requirePin ? "PIN no longer required" : "PIN now required"))}
+              onClick={togglePin}
             >
               <Lock />
               {field.requirePin ? "Don't ask for PIN" : "Always ask for PIN"}

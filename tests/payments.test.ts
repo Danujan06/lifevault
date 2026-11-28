@@ -38,7 +38,7 @@ describe("obligations on the timeline", () => {
   it("marking paid records the payment and moves 'next' on; undo reverses it", async () => {
     const o = await svc().createObligation(input());
     const first = o.next!;
-    const p = await svc().pay(first.id, { paidOn: "2026-12-03", amount: "4620.50", note: "", acknowledgeWarnings: false });
+    const p = await svc("2026-12-03").pay(first.id, { paidOn: "2026-12-03", amount: "4620.50", note: "", acknowledgeWarnings: false });
     expect(p).toMatchObject({ amount: "4620.50", obligationId: o.id, currency: "LKR" });
     const after = await svc().getObligation(o.id);
     expect(after.obligation.next?.dueDate).toBe("2027-01-05");
@@ -55,7 +55,7 @@ describe("obligations on the timeline", () => {
   it("editing keeps paid history and updates open items in place (same rows)", async () => {
     const o = await svc().createObligation(input());
     const [first, second] = await open(o.id);
-    await svc().pay(first.id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false });
+    await svc("2026-12-05").pay(first.id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false });
     await svc().updateObligation(o.id, input({ amount: "5000", startDate: "2026-12-10" }));
     const done = await store.get("due_items", first.id);
     expect(done).toMatchObject({ status: "DONE", due_date: "2026-12-05", expected_amount: "4500" });
@@ -72,10 +72,20 @@ describe("obligations on the timeline", () => {
     expect((await open(o.id)).map((d) => d.id)).toEqual(before);
   });
 
+  it("refuses a payment dated in the future or for nothing", async () => {
+    const o = await svc().createObligation(input());
+    const [first] = await open(o.id);
+    const pay = (paidOn: string, amount: string) => svc().pay(first.id, { paidOn, amount, note: "", acknowledgeWarnings: false });
+    await expect(pay("2026-11-29", "4500")).rejects.toThrow(/future/);
+    await expect(pay(TODAY, "0")).rejects.toThrow(/amount/);
+    await expect(pay(TODAY, "0.00")).rejects.toThrow(/amount/);
+    await expect(pay(TODAY, "0.01")).resolves.toMatchObject({ amount: "0.01" });
+  });
+
   it("deleting cancels open items but keeps payments", async () => {
     const o = await svc().createObligation(input());
     const [first] = await open(o.id);
-    await svc().pay(first.id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false });
+    await svc("2026-12-05").pay(first.id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false });
     await svc().deleteObligation(o.id);
     const items = (await store.list("due_items")).filter((d) => d.source_id === o.id);
     expect(items.filter((d) => d.status === "OPEN")).toEqual([]);

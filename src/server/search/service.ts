@@ -12,10 +12,9 @@ export interface SearchHit {
   score: number;
 }
 
-/** Lower-cased, accent-free, so "café" finds "cafe". */
-export function normalise(s: string): string {
-  return s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
+import { normalise } from "@/lib/text";
+
+export { normalise };
 
 /**
  * Every word of the query must appear somewhere in the fields; the score favours the first

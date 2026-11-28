@@ -226,7 +226,7 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
               {...inv("expiryDate")}
             />
             <FieldError id="expiryDate-error" message={errors.expiryDate} />
-            <p className="text-muted-foreground text-xs">Reminders before expiry arrive in Phase 3.</p>
+            <p className="text-muted-foreground text-xs">Reminders come 90, 30 and 7 days before, and on the day.</p>
           </div>
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="notes">Notes</Label>

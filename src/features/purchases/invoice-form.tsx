@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, ApiRequestError } from "@/lib/api";
 import { formatIsoDate, todayIso } from "@/lib/format";
 import { CURRENCIES } from "@/lib/payment-meta";
+import { cn } from "@/lib/utils";
 import { warrantyExpiry } from "@/lib/warranty";
 import { errorMessage, withConfirmation } from "@/features/vault/api";
 import { DropZone, FilePickers, useUploader } from "@/features/vault/attachments";
@@ -204,7 +205,7 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
           <div className="space-y-1">
             <Label htmlFor="total">Total</Label>
             <div className="flex gap-2">
-              <select id="currency" name="currency" defaultValue={invoice?.currency ?? "LKR"} className={`${selectClass} w-24 shrink-0`} aria-label="Currency">
+              <select id="currency" name="currency" defaultValue={invoice?.currency ?? "LKR"} className={cn(selectClass, "w-24 shrink-0 px-2")} aria-label="Currency">
                 {CURRENCIES.map((c) => (
                   <option key={c}>{c}</option>
                 ))}

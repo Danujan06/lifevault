@@ -217,7 +217,7 @@ function ClaimDialog({ item, open, onOpenChange }: { item: PurchaseItemDTO; open
           </DialogHeader>
           <div className="space-y-1">
             <Label htmlFor="claimedOn">Claimed on</Label>
-            <Input id="claimedOn" type="date" value={date} max={todayIso()} onChange={(e) => setDate(e.target.value)} className="h-11 md:h-9" />
+            <Input id="claimedOn" type="date" value={date} max={item.warrantyExpiry && item.warrantyExpiry < todayIso() ? item.warrantyExpiry : todayIso()} onChange={(e) => setDate(e.target.value)} className="h-11 md:h-9" />
           </div>
           {err && (
             <p role="alert" className="text-destructive text-sm">

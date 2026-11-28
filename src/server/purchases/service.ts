@@ -218,6 +218,9 @@ export function createPurchasesService({ store, blobs, today }: PurchasesDeps) {
       if (claimedOn) {
         if (claimedOn > today) throw new ValidationError("The claim date can't be in the future");
         if (claimedOn < inv.purchase_date) throw new ValidationError("The claim date is before the purchase date");
+        const expiry = warrantyExpiry(inv.purchase_date, int(item.warranty_months));
+        if (!expiry) throw new ValidationError("This item has no warranty to claim");
+        if (claimedOn > expiry) throw new ValidationError("The warranty had already ended on that date");
       }
       const row = await store.update(IT, itemId, { claimed_at: claimedOn ?? "" });
       await materialise(store, today, { sourceIds: [itemId] });

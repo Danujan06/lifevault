@@ -55,7 +55,9 @@ export function PayDialog({
             const note = String(f.get("note") ?? "");
             const found: typeof errors = {};
             if (!paidOn) found.paidOn = "Enter the date you paid";
+            else if (paidOn > todayIso()) found.paidOn = "The payment date can't be in the future";
             if (!/^\d{1,12}(\.\d{1,2})?$/.test(amount)) found.amount = "Enter the amount, like 4500 or 4500.50";
+            else if (Number(amount) <= 0) found.amount = "Enter the amount you paid";
             setErrors(found);
             if (found.paidOn || found.amount) return;
             setBusy(true);
@@ -96,7 +98,7 @@ export function PayDialog({
                 {confirmDebit ? "Debited on" : "Paid on"}
                 <RequiredMark />
               </Label>
-              <Input id="paidOn" name="paidOn" type="date" defaultValue={todayIso()} aria-required="true" aria-invalid={errors.paidOn ? true : undefined} className="h-11 md:h-9" />
+              <Input id="paidOn" name="paidOn" type="date" defaultValue={todayIso()} max={todayIso()} aria-required="true" aria-invalid={errors.paidOn ? true : undefined} className="h-11 md:h-9" />
               <FieldError id="paidOn-error" message={errors.paidOn} />
             </div>
             <div className="space-y-1">

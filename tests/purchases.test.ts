@@ -198,6 +198,22 @@ describe("purchase reminders on the timeline", () => {
     await expect(svc().claimItem(inv.items[0].id, ago(11))).rejects.toThrow(/before the purchase/);
   });
 
+  it("refuses claims on an item without a warranty, or after the warranty ended", async () => {
+    const inv = await svc().createInvoice(
+      invoice({
+        purchaseDate: ago(400),
+        items: [
+          { itemName: "Kettle", brand: "", model: "", serialNo: "", price: "", warrantyMonths: 0, returnDeadline: "", serviceIntervalMonths: 0, notes: "" },
+          { itemName: "Old TV", brand: "", model: "", serialNo: "", price: "", warrantyMonths: 6, returnDeadline: "", serviceIntervalMonths: 0, notes: "" },
+        ],
+      }),
+    );
+    const [kettle, tv] = inv.items;
+    await expect(svc().claimItem(kettle.id, TODAY)).rejects.toThrow(/no warranty/);
+    await expect(svc().claimItem(tv.id, TODAY)).rejects.toThrow(/already ended/);
+    await expect(svc().claimItem(tv.id, tv.warrantyExpiry)).resolves.toMatchObject({ status: "CLAIMED" });
+  });
+
   it("removing an item cancels its open reminders and deletes its files", async () => {
     const inv = await svc().createInvoice(invoice());
     const fridge = inv.items[0];

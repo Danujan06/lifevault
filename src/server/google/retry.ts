@@ -14,7 +14,8 @@ export async function withRetry<T>(fn: () => Promise<T>, attempts = 4, baseMs = 
   throw lastError;
 }
 
-function isRetryable(err: unknown): boolean {
+/** True for Google rate-limit (429) and server (5xx) errors, i.e. "try again later". */
+export function isRetryable(err: unknown): boolean {
   const status = (err as { code?: unknown; status?: unknown })?.code ?? (err as { status?: unknown })?.status;
   const n = typeof status === "string" ? Number(status) : status;
   return n === 429 || (typeof n === "number" && n >= 500 && n < 600);

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CATEGORIES, CATEGORY_META, type Category } from "@/lib/vault-meta";
+import { normalise, matchesText } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { useVaultList } from "./api";
 import { ExpiryBadge } from "./expiry-badge";
@@ -16,12 +17,8 @@ export function VaultList() {
   const [cat, setCat] = useState<Category | "ALL">("ALL");
 
   const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (data ?? []).filter(
-      (r) =>
-        (cat === "ALL" || r.category === cat) &&
-        (!needle || [r.title, r.issuer, r.notes, ...r.tags].some((s) => s.toLowerCase().includes(needle))),
-    );
+    const needle = normalise(q.trim());
+    return (data ?? []).filter((r) => (cat === "ALL" || r.category === cat) && matchesText(needle, [r.title, r.issuer, r.notes, ...r.tags]));
   }, [data, q, cat]);
 
   const used = new Set((data ?? []).map((r) => r.category));

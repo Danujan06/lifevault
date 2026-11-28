@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
+import { isRetryable } from "@/server/google/retry";
 import { ConflictError, NotFoundError } from "@/server/store/types";
 import { NeedsConfirmationError, ValidationError } from "@/server/vault/errors";
 
@@ -17,6 +18,7 @@ export type ErrorCode =
   | "NEEDS_CONFIRMATION"
   | "TOO_LARGE"
   | "PIN_REQUIRED"
+  | "UNAVAILABLE"
   | "INTERNAL";
 
 export class ApiError extends Error {
@@ -54,7 +56,13 @@ export function route<A extends unknown[]>(fn: (...args: A) => Promise<Response>
       if (err instanceof ValidationError) return jsonError(400, "BAD_REQUEST", err.message);
       if (err instanceof NeedsConfirmationError) return jsonError(422, "NEEDS_CONFIRMATION", err.message, { warnings: err.warnings });
       if (err instanceof NotFoundError) return jsonError(404, "NOT_FOUND", "Not found");
-      if (err instanceof ConflictError) return jsonError(409, "CONFLICT", err.message);
+      if (err instanceof ConflictError) {
+        return jsonError(409, "CONFLICT", "This was changed somewhere else (another tab or device). Reload and try again.");
+      }
+      if (isRetryable(err)) {
+        console.error(`google busy ${(err as Error)?.name ?? "error"}`);
+        return jsonError(503, "UNAVAILABLE", "Google is busy right now. Wait a minute and try again.");
+      }
       const id = crypto.randomUUID();
       console.error(`[${id}] unhandled ${(err as Error)?.name ?? "error"}`);
       return jsonError(500, "INTERNAL", `Something went wrong (ref ${id.slice(0, 8)})`);

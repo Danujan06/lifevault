@@ -323,6 +323,8 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
       const d = await requireDue(id);
       if (d.status !== "OPEN") throw new ValidationError("This item is already resolved");
       if (d.kind !== "PAY" && d.kind !== "CONFIRM_DEBIT") throw new ValidationError("Use Done for this item");
+      if (input.paidOn > today) throw new ValidationError("The payment date can't be in the future");
+      if (Number(input.amount) <= 0) throw new ValidationError("Enter the amount you paid");
       guardNotes([input.note], input.acknowledgeWarnings);
       const [p] = await store.insert(P, [
         {

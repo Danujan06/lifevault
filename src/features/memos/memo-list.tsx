@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatIsoDate, todayIso } from "@/lib/format";
+import { normalise, matchesText } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { useMemos } from "./api";
 
@@ -14,8 +15,8 @@ export function MemoList() {
   const [q, setQ] = useState("");
   const today = todayIso();
   const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (data ?? []).filter((m) => !needle || [m.title, m.body, ...m.tags].some((s) => s.toLowerCase().includes(needle)));
+    const needle = normalise(q.trim());
+    return (data ?? []).filter((m) => matchesText(needle, [m.title, m.body, ...m.tags]));
   }, [data, q]);
 
   return (
