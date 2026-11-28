@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  ChartColumn,
   CreditCard,
   Home,
   KeyRound,
@@ -25,6 +26,7 @@ export const SIDEBAR_NAV: NavItem[] = [
   { href: "/memos", label: "Memos", icon: StickyNote },
   { href: "/todos", label: "To-dos", icon: ListTodo },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/spending", label: "Spending", icon: ChartColumn },
 ];
 
 export const SIDEBAR_FOOTER: NavItem[] = [{ href: "/settings", label: "Settings", icon: Settings }];
@@ -44,6 +46,7 @@ export const MENU_NAV: NavItem[] = [
   { href: "/purchases", label: "Purchases", icon: ShoppingBag },
   { href: "/memos", label: "Memos", icon: StickyNote },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/spending", label: "Spending", icon: ChartColumn },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

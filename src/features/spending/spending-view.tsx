@@ -1,0 +1,175 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { ShoppingBag } from "lucide-react";
+import { useState } from "react";
+import { api } from "@/lib/api";
+import { formatMoney } from "@/lib/format";
+import { OBLIGATION_META } from "@/lib/payment-meta";
+import { cn } from "@/lib/utils";
+import type { SpendCategory, SpendingSummary } from "@/server/spending";
+
+type Data = SpendingSummary & { mainCurrency: string };
+
+const CATEGORY_LABEL = (c: SpendCategory) => (c === "PURCHASE" ? "Purchases" : OBLIGATION_META[c].label);
+const CATEGORY_ICON = (c: SpendCategory) => (c === "PURCHASE" ? ShoppingBag : OBLIGATION_META[c].icon);
+
+const monthName = (ym: string, style: "short" | "long" = "short") =>
+  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: style, year: style === "long" ? "numeric" : undefined, timeZone: "UTC" });
+
+/** Compact axis/tooltip money: 48.5K, 1.2M. */
+const compact = (n: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+
+/**
+ * Spending: what went out each month (recorded payments + purchases). One series, so one hue
+ * (the app's primary) and no legend; the selected month is broken down by category below.
+ */
+export function SpendingView() {
+  const { data, isLoading, error } = useQuery({ queryKey: ["spending"], queryFn: () => api<Data>("/api/spending") });
+  const [currencyPick, setCurrency] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+
+  if (isLoading) return <p className="text-muted-foreground text-sm">Loading…</p>;
+  if (error || !data) return <p className="text-destructive text-sm">Couldn&apos;t load spending.</p>;
+  if (!data.currencies.length) {
+    return (
+      <div className="rounded-xl border border-dashed px-6 py-12 text-center">
+        <p className="font-medium">Nothing spent yet</p>
+        <p className="text-muted-foreground mt-1 text-sm">Record a payment with Pay, or add a purchase with its total, and it shows up here.</p>
+      </div>
+    );
+  }
+
+  const currency = currencyPick ?? (data.currencies.includes(data.mainCurrency) ? data.mainCurrency : data.currencies[0]);
+  const months = data.months;
+  const values = months.map((m) => m.totals[currency] ?? 0);
+  const max = Math.max(...values, 1);
+  const current = months[months.length - 1];
+  const sel = months.find((m) => m.month === selected) ?? current;
+  const selTotal = sel.totals[currency] ?? 0;
+  const prev = months[months.indexOf(sel) - 1];
+  const prevTotal = prev ? (prev.totals[currency] ?? 0) : null;
+  const avg = values.reduce((a, b) => a + b, 0) / values.length;
+  const cats = Object.entries(sel.byCategory[currency] ?? {})
+    .map(([c, v]) => ({ c: c as SpendCategory, v: v ?? 0 }))
+    .sort((a, b) => b.v - a.v);
+  const catMax = Math.max(...cats.map((x) => x.v), 1);
+
+  return (
+    <div className="space-y-6">
+      {data.currencies.length > 1 && (
+        <div role="radiogroup" aria-label="Currency" className="flex flex-wrap gap-2">
+          {data.currencies.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={c === currency}
+              onClick={() => setCurrency(c)}
+              className={cn("h-9 rounded-lg border px-3 text-sm font-medium", c === currency ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground")}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="bg-card rounded-xl border p-4">
+          <p className="text-muted-foreground text-xs">{monthName(sel.month, "long")}</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums" data-testid="spend-month-total">
+            {formatMoney(selTotal, currency)}
+          </p>
+          {prevTotal !== null && (
+            <p className="text-muted-foreground mt-1 text-xs">
+              {prevTotal === 0 ? "Nothing the month before" : `${selTotal >= prevTotal ? "+" : "−"}${formatMoney(Math.abs(selTotal - prevTotal), currency)} vs ${monthName(prev!.month)}`}
+            </p>
+          )}
+        </div>
+        <div className="bg-card rounded-xl border p-4">
+          <p className="text-muted-foreground text-xs">Monthly average (12 months)</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums">{formatMoney(Math.round(avg), currency)}</p>
+        </div>
+        <div className="bg-card col-span-2 rounded-xl border p-4 sm:col-span-1">
+          <p className="text-muted-foreground text-xs">Last 12 months</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums">{formatMoney(values.reduce((a, b) => a + b, 0), currency)}</p>
+        </div>
+      </div>
+
+      <section aria-labelledby="by-month" className="bg-card rounded-xl border p-4">
+        <h2 id="by-month" className="text-sm font-medium">
+          By month <span className="text-muted-foreground font-normal">· tap a month for its breakdown</span>
+        </h2>
+        <div className="relative mt-4 h-48">
+          {/* Recessive guide lines at the top value and halfway. */}
+          <div className="text-muted-foreground pointer-events-none absolute inset-0 flex flex-col justify-between text-[10px]">
+            <div className="border-border/60 border-t border-dashed pt-0.5">{compact(max)}</div>
+            <div className="border-border/60 border-t border-dashed pt-0.5">{compact(max / 2)}</div>
+            <div className="border-border border-t" />
+          </div>
+          <div className="absolute inset-0 flex items-end gap-[2px] pl-8" data-testid="spend-chart">
+            {months.map((m, i) => {
+              const v = values[i];
+              const active = m.month === sel.month;
+              return (
+                <button
+                  key={m.month}
+                  type="button"
+                  onClick={() => setSelected(m.month)}
+                  aria-pressed={active}
+                  aria-label={`${monthName(m.month, "long")}: ${formatMoney(v, currency)}`}
+                  title={`${monthName(m.month, "long")}: ${formatMoney(v, currency)}`}
+                  className="group relative flex h-full min-w-0 flex-1 items-end justify-center rounded-t-[4px] hover:bg-muted/50"
+                >
+                  <span
+                    className={cn("block w-full max-w-8 rounded-t-[4px]", active ? "bg-primary" : "bg-primary/45 group-hover:bg-primary/70")}
+                    style={{ height: v ? `max(${(v / max) * 100}%, 2px)` : 0 }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="text-muted-foreground mt-1 flex gap-[2px] pl-8 text-[10px]">
+          {months.map((m, i) => (
+            <span key={m.month} className={cn("min-w-0 flex-1 truncate text-center", i % 2 === 1 && "max-sm:invisible", m.month === sel.month && "text-foreground font-medium")}>
+              {monthName(m.month)}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="by-category" className="bg-card rounded-xl border p-4">
+        <h2 id="by-category" className="text-sm font-medium">
+          {monthName(sel.month, "long")} by category
+        </h2>
+        {cats.length === 0 ? (
+          <p className="text-muted-foreground mt-3 text-sm">Nothing recorded this month.</p>
+        ) : (
+          <ul className="mt-3 space-y-3" data-testid="spend-categories">
+            {cats.map(({ c, v }) => {
+              const Icon = CATEGORY_ICON(c);
+              return (
+                <li key={c} className="space-y-1">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Icon className="text-primary size-4 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{CATEGORY_LABEL(c)}</span>
+                    <span className="tabular-nums">{formatMoney(v, currency)}</span>
+                    <span className="text-muted-foreground w-10 text-right text-xs tabular-nums">{Math.round((v / selTotal) * 100)}%</span>
+                  </div>
+                  <div className="bg-muted h-2 overflow-hidden rounded-full">
+                    <div className="bg-primary h-full rounded-full" style={{ width: `${(v / catMax) * 100}%` }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <p className="text-muted-foreground text-xs">
+        Counts payments you recorded (by the day you paid) and purchases (by purchase date). Amounts in other currencies aren&apos;t converted.
+      </p>
+    </div>
+  );
+}
