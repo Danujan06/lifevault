@@ -101,7 +101,7 @@ const TABLE_COLUMNS = {
   tasks: [
     "title",
     "start_date", // first (or only) date
-    "repeat", // NONE | WEEKLY | MONTHLY | YEARLY
+    "repeat", // NONE | DAILY | WEEKLY | MONTHLY | YEARLY
     "reminder_offsets", // days before, for the digest and calendar alarms
     "notes",
   ],

@@ -143,17 +143,23 @@ export function memoSpecs(m: StoredRow): DueSpec[] {
   return [one("MEMO", m.id, "MEMO", `rem-${m.remind_on}`, m.title || "Memo", m.remind_on)];
 }
 
-export const TASK_REPEATS = ["NONE", "WEEKLY", "MONTHLY", "YEARLY"] as const;
+export const TASK_REPEATS = ["NONE", "DAILY", "WEEKLY", "MONTHLY", "YEARLY"] as const;
 export type TaskRepeat = (typeof TASK_REPEATS)[number];
 /** Weekly to-dos are kept 12 weeks ahead (not 13 months) so one task doesn't add 56 rows. */
 export const WEEKLY_HORIZON_DAYS = 84;
+/**
+ * Daily to-dos keep only two open days (the next one and the day after). Missed days aren't
+ * kept as overdue: the next refresh cancels them, so a skipped day doesn't pile up on Home.
+ */
+export const DAILY_OPEN_DAYS = 2;
 
 /**
  * A to-do. One-off: one TASK item on its date (cycle "on-<date>": changing the date replaces the
  * open item, a done one stays done). Repeating: every week / month / year from the start date,
  * computed from the anchor (31st -> month end, no drift); cycles "wk-<n>", "YYYY-MM", "YYYY", so
  * renaming or moving the day updates the same rows. Repeats before the day the to-do was added
- * are skipped, so a past start date doesn't flood Home.
+ * are skipped, so a past start date doesn't flood Home. Daily: cycle "day-<date>", only the
+ * next DAILY_OPEN_DAYS days from today (or from the start date if that's later).
  */
 export function taskSpecs(t: StoredRow, today: string): DueSpec[] {
   if (t.deleted_at || !isValidIso(t.start_date)) return [];
@@ -161,6 +167,10 @@ export function taskSpecs(t: StoredRow, today: string): DueSpec[] {
   const title = t.title || "To-do";
   if (repeat === "NONE") return [one("TASK", t.id, "TASK", `on-${t.start_date}`, title, t.start_date)];
   const from = addedOn(t) < t.start_date ? t.start_date : addedOn(t);
+  if (repeat === "DAILY") {
+    const first = from > today ? from : today;
+    return Array.from({ length: DAILY_OPEN_DAYS }, (_, i) => addDays(first, i)).map((d) => one("TASK", t.id, "TASK", `day-${d}`, title, d));
+  }
   if (repeat === "WEEKLY") {
     const until = addDays(today, WEEKLY_HORIZON_DAYS);
     const out: DueSpec[] = [];

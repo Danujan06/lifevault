@@ -14,6 +14,7 @@ export function useTasks() {
 
 export const REPEAT_LABEL: Record<TaskDTO["repeat"], string> = {
   NONE: "Doesn't repeat",
+  DAILY: "Every day",
   WEEKLY: "Every week",
   MONTHLY: "Every month",
   YEARLY: "Every year",

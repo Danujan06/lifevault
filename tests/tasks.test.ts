@@ -8,7 +8,7 @@ import { createNotificationsService } from "@/server/notifications/service";
 import { calendarFeed } from "@/server/notifications/feed";
 import { createPaymentsService } from "@/server/payments/service";
 import { addDays } from "@/server/reminders/dates";
-import { taskSpecs, WEEKLY_HORIZON_DAYS } from "@/server/reminders/specs";
+import { DAILY_OPEN_DAYS, taskSpecs, WEEKLY_HORIZON_DAYS } from "@/server/reminders/specs";
 import { search } from "@/server/search/service";
 import { MemoryStore } from "@/server/store/memory-store";
 import type { StoredRow } from "@/server/store/types";
@@ -47,6 +47,16 @@ describe("taskSpecs (pure)", () => {
     expect(s).toHaveLength(13);
   });
 
+  it("daily repeats keep only the next two days open, from today or a later start", () => {
+    const s = taskSpecs(row({ repeat: "DAILY", start_date: "2026-01-01" }), "2026-01-20");
+    expect(s.map((x) => [x.dueDate, x.cycleKey])).toEqual([
+      ["2026-01-20", "day-2026-01-20"],
+      ["2026-01-21", "day-2026-01-21"],
+    ]);
+    expect(s).toHaveLength(DAILY_OPEN_DAYS);
+    expect(taskSpecs(row({ repeat: "DAILY", start_date: "2026-03-01" }), "2026-01-20").map((x) => x.dueDate)).toEqual(["2026-03-01", "2026-03-02"]);
+  });
+
   it("yearly repeats keep 29 Feb as 28 Feb in other years", () => {
     const s = taskSpecs(row({ repeat: "YEARLY", start_date: "2028-02-29", created_at: "2028-01-01T00:00:00Z" }), "2028-01-01");
     expect(s.map((x) => x.dueDate)).toEqual(["2028-02-29"]);
@@ -70,6 +80,15 @@ describe("taskSpecs (pure)", () => {
 });
 
 describe("to-dos service", () => {
+  it("a missed day of a daily to-do is cancelled on the next refresh, not left overdue", async () => {
+    const t = await svc().createTask(task({ repeat: "DAILY", startDate: TODAY }));
+    expect((await open(t.id)).map((d) => d.due_date)).toEqual([TODAY, addDays(TODAY, 1)]);
+    await createPaymentsService({ store, today: addDays(TODAY, 2) }).ensureFresh(async () => null, async () => {});
+    const after = await items(t.id);
+    expect(after.filter((d) => d.status === "OPEN").map((d) => d.due_date)).toEqual([addDays(TODAY, 2), addDays(TODAY, 3)]);
+    expect(after.filter((d) => d.status === "CANCELLED").map((d) => d.due_date)).toEqual([TODAY, addDays(TODAY, 1)]);
+  });
+
   it("a one-off to-do becomes one item on the timeline; Home and the due view see it", async () => {
     const t = await svc().createTask(task());
     expect(await items(t.id)).toMatchObject([{ source_type: "TASK", kind: "TASK", cycle_key: `on-${addDays(TODAY, 3)}`, title: "Pay school fees", status: "OPEN" }]);
