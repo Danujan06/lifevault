@@ -88,13 +88,13 @@ test("invoice with two items and a receipt: progress bars, filters, Home, calend
   await page.getByLabel("Search purchases").fill("abans");
   await expect(cards).toHaveCount(2);
 
-  // 3. Home: due list and "Expiring in 60 days".
+  // 3. Home: one "Coming up" timeline (the warranty is listed once, not again as "expiring").
   await goto(page, "/");
   const warrantyRow = page.getByTestId("due-row").filter({ hasText: "Washing machine warranty ends" });
   await expect(warrantyRow).toContainText(`In ${left} days`);
   const returnRow = page.getByTestId("due-row").filter({ hasText: "Return window closes: Washing machine" });
   await expect(returnRow).toContainText("In 2 days");
-  await expect(page.getByTestId("expiring-list").getByRole("link", { name: /Washing machine warranty \(warranty\)/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Washing machine warranty \(warranty\)/ })).toHaveCount(0);
 
   // Deep link: the warranty item opens with the product and its receipt.
   await warrantyRow.getByRole("link").click();

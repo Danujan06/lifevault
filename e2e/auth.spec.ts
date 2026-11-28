@@ -13,7 +13,7 @@ test("signed-out visitors are sent to sign-in, keeping where they were going", a
 
 test("first sign-in asks for a PIN, then shows the dashboard", async ({ page }) => {
   await signInWithPin(page);
-  await expect(page.getByText("Overdue & due in 14 days")).toBeVisible();
+  await expect(page.getByText("Coming up", { exact: true })).toBeVisible();
 });
 
 test("PIN must match and be 4-6 digits", async ({ page }) => {

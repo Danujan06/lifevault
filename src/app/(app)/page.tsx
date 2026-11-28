@@ -1,8 +1,7 @@
-import { AlarmClock, CalendarClock, Pin } from "lucide-react";
+import { CalendarClock, CalendarCheck, Pin } from "lucide-react";
 import type { Metadata } from "next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AttentionList } from "@/features/payments/attention-list";
-import { ExpiringSoon } from "@/features/vault/expiring-soon";
+import { ComingUpList, TodayList } from "@/features/payments/home-timeline";
 import { PinnedChips } from "@/features/vault/pinned-chips";
 import { formatDate, formatLongDay, greeting } from "@/lib/format";
 
@@ -20,11 +19,11 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <DashCard title="Overdue & due in 14 days" icon={AlarmClock} className="lg:col-span-2" plain>
-          <AttentionList />
+        <DashCard title="Today" icon={CalendarCheck} className="lg:col-span-2" plain>
+          <TodayList />
         </DashCard>
-        <DashCard title="Expiring in 60 days" icon={CalendarClock} plain>
-          <ExpiringSoon />
+        <DashCard title="Coming up" icon={CalendarClock} plain>
+          <ComingUpList />
         </DashCard>
         <DashCard title="Pinned numbers" icon={Pin}>
           <PinnedChips />
