@@ -2,6 +2,27 @@
 
 Reviewed at the end of every phase against the OWASP Top 10 (2021). ✅ done · ⏳ later phase · ➖ not applicable.
 
+## Phase 5 (Notifications, calendar feed, search, backup) — reviewed 28/11/2026
+
+| OWASP | Check | Status | Notes |
+|---|---|---|---|
+| A01 Access control | Search, push key/subscriptions/test, notification settings and calendar-feed management call `requireApi` | ✅ | e2e: locked session gets 423 on `/api/search`, `/api/settings/notifications`, `/api/push/key`. |
+| | `/api/cron/daily` is public to the proxy but needs `Bearer $CRON_SECRET` (constant-time compare); denied calls are audit-logged | ✅ | e2e: missing/wrong secret → 401. No secret configured → 503, never "open". |
+| | `/api/ics/<token>`: the URL is the credential; 32 random bytes, only SHA-256 stored, constant-time compare, rotate/revoke in Settings | ✅ | e2e: works without a session, a changed token → 404, turned off → 404. Management is on a separate, authenticated route. |
+| A02 Crypto | Calendar token never stored or shown again after creation; responses `no-store` | ✅ | |
+| A03 Injection | ICS text escaped and folded per RFC 5545; push payload is JSON; a notification tap only opens same-origin paths | ✅ | Unit-tested (escaping, folding with multi-byte characters). |
+| | Search never reads encrypted cells | ✅ | Unit-tested with secure notes and memo secure text. |
+| A04 Insecure design | Push and ICS carry titles and dates (ICS amounts only when not minimal); never secret values. Minimal mode removes titles from push and amounts from ICS | ✅ | Unit + e2e. |
+| | Digest idempotency: dedupe row written before sending | ✅ | Unit + e2e: a second cron call the same day sends nothing. |
+| A09 Logging | Audit: push subscribe/unsubscribe/test, notification settings, ICS rotate/revoke, every cron run (status and counts), denied cron calls, weekly backup success/failure | ✅ | |
+| A10 SSRF | Push endpoints restricted to browser push services (FCM, Apple, WNS, Mozilla), https, default port | ✅ | Unit-tested, including look-alike hosts and a metadata IP. |
+
+### Known limitations / follow-ups
+
+- VAPID keys must be added to Vercel (`npm run vercel:env`) before push works in production; until then Settings says push isn't set up.
+- Vercel Hobby cron timing is loose (08:00–08:59) and once a day; two calls racing within the same second could both pass the dedupe check (Sheets has no unique constraint).
+- Push subscription keys (`p256dh`, `auth`) are stored in plain text: they only let someone who also holds the VAPID private key send to that browser.
+
 ## Phase 4 (Purchases, warranties and memos) — reviewed 28/11/2026
 
 | OWASP | Check | Status | Notes |

@@ -1,6 +1,6 @@
 # LifeVault — Design (v2: single user · Next.js · Google Sheets · Vercel)
 
-Status: **Approved** · Phases 1–4 built · Last updated: 28/11/2026
+Status: **Approved** · Phases 1–5 built · Last updated: 28/11/2026
 
 LifeVault is a personal life-admin assistant: what I need to remember (numbers, documents, purchases), where the proof is (photos, PDFs, receipts), and what I need to do and when (pay, renew, claim). The guiding rule: **the app reduces what I have to remember; it must not become another thing to maintain.**
 
@@ -426,7 +426,7 @@ Each phase ends with all tests green, the security checklist, a summary with sho
 | **2. Vault** | Records, categories, tags, SecureFields (masked, reveal, copy, per-field PIN), card guard, encrypted Drive attachments with EXIF stripping and HEIC → JPEG conversion, camera capture on iPhone, drag-and-drop on desktop, pinned quick-copy, Quick Capture (document path) | I photograph my licence with the iPhone, store the number, and copy my TIN from the dashboard in two taps on either device. |
 | **3. Payments & reminder engine** | Obligations (all types, variable amounts, auto-debit, installments, credit cards), recurrence engine + full test matrix, materialiser, vault expiries as due items, mark paid with proof, done/skip/snooze, overdue, dashboard, calendar month view | My insurance, loan and card bills show correct dates; marking paid moves to the next one. |
 | **4. Purchases & memos** ✅ | Invoices with several items, warranty expiry + progress bar, return windows, service intervals, claims, inventory filters, memos with optional date | All three must-haves (vault, payments, warranties) work end to end. |
-| **5. Notifications, search, renewal** | Vercel Cron daily digest + Web Push (Windows and the iPhone Home Screen app) + notification onboarding with the iOS walkthrough + test button, ICS feed (rotate/revoke, VALARM) for Outlook and iPhone Calendar, notification settings, global search + `Ctrl+K` (search icon on iPhone), renewal view, weekly sheet backup | I get the morning notification on both the PC and the iPhone, see items in Outlook and iPhone Calendar, and search finds "monitor" across modules. |
+| **5. Notifications, search, renewal** ✅ | Vercel Cron daily digest + Web Push (Windows and the iPhone Home Screen app) + notification onboarding with the iOS walkthrough + test button, ICS feed (rotate/revoke, VALARM) for Outlook and iPhone Calendar, notification settings, global search + `Ctrl+K` (search icon on iPhone), renewal view, weekly sheet backup | I get the morning notification on both the PC and the iPhone, see items in Outlook and iPhone Calendar, and search finds "monitor" across modules. |
 | **6. Hardening & export** | Encrypted export, restore script + drill, key rotation script + doc, OWASP pass, Lighthouse pass (mobile + desktop), Playwright e2e capture → reminder → mark paid in CI on both viewports, final docs | Restore drill done; rotation tested; README complete. |
 | **7. Optional** | Telegram/email channels; AI receipt extraction (opt-in per upload, identity documents never sent by default, provider-agnostic, pre-fill only); "Ask my vault" over non-secret data; move to Postgres if Sheets becomes limiting | — |
 
@@ -437,6 +437,16 @@ Each phase ends with all tests green, the security checklist, a summary with sho
 - `/memos/[id]` (detail) and `/purchases/new`, `/purchases/[id]/edit`, `/memos/new`, `/memos/[id]/edit` were added to the route list.
 - The "no backfill flood" and "closed return window" rules in §4.3 are new; they follow the Phase 3 "where tracking starts" idea.
 - The "Expiring in 60 days" card lists documents and warranties; ended warranties drop off 30 days after they end, claimed ones at once.
+
+### Phase 5 notes (deviations from the plan above)
+
+- **Schema v5:** `push_subscriptions` and `notification_log` tabs (columns as in §2.2). Settings keys `minimal_notifications`, `ics_token_hash`, `ics_created_at`.
+- **Cron:** `vercel.json` schedules `GET /api/cron/daily` at `30 2 * * *` (08:00 Sri Lanka; Hobby fires somewhere within that hour). It needs `Authorization: Bearer $CRON_SECRET` (constant-time compare; a missing secret returns 503). The job tops up the timeline, sends the digest, and on Sundays copies the spreadsheet into `LifeVault/Backups` (keeps 8, older copies go to the Drive trash). Both are deduped by date in `notification_log`, so extra calls (or an external scheduler) are harmless.
+- **Digest rules** (`notifications/digest.ts`, unit-tested): an open item is included when *due − offset = today*, on its due day, on the first overdue day and then every 7 days, or when its snooze ends. Snoozed items stay quiet. Missed days (no digest logged) are caught up, at most 7 days back. Offsets come from each source (obligation/document `reminder_offsets`, fixed ones for purchases and memos). The push carries titles and counts only, never amounts; *minimal notifications* sends just a count. `digest_time` was dropped: Hobby allows one fixed daily cron.
+- **Push:** `web-push` with VAPID keys from env (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, optional `VAPID_SUBJECT`, which defaults to the app URL so no e-mail address goes to Apple/Google/Microsoft). Subscription endpoints must be on a browser push service host (FCM, Apple, WNS, Mozilla), so stored endpoints can't make the server call arbitrary URLs. 404/410 responses or 5 failures in a row drop a subscription. Without VAPID keys the app works and Settings says push isn't set up. `LV_PUSH_DRY_RUN=true` (refused on Vercel) records pushes for local dev and e2e.
+- **Calendar feed:** management moved to `POST/DELETE /api/calendar-feed` (the feed itself stays at `GET /api/ics/[token]`), so the public `/api/ics/` prefix never covers a management action. Alarms ring at 09:00 on each reminder day (`TRIGGER` relative to the all-day start).
+- **Search:** `GET /api/search?q&module` searches titles, issuers, providers, notes, tags, items (name, brand, model, serial, store) and memo text; all words required, title matches first, accent-insensitive. Encrypted cells are never searched. The `from`/`to` filters and a separate `/search` page were left out: the `Ctrl+K` palette (search icon in the iPhone top bar) covers it and also offers quick add.
+- **Renewal view:** `/due/[id]` now also shows the linked document's files with upload ("Renewed? Add the new policy here").
 
 ### Known risks
 
