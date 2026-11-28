@@ -12,6 +12,8 @@ const meta = z.object({
   ownerType: z.enum(OWNER_TYPES),
   ownerId: z.string().uuid(),
   kind: z.enum(ATTACHMENT_KINDS).default("DOCUMENT"),
+  /** The user's choice on upload; anything but an explicit "false" is encrypted. */
+  encrypt: z.enum(["true", "false"]).default("true"),
 });
 
 const listQuery = z.object({ ownerType: z.enum(OWNER_TYPES), ownerId: z.string().uuid() });
@@ -38,10 +40,11 @@ export const POST = route(async (req: NextRequest) => {
   const file = form.get("file");
   if (!(file instanceof File)) throw new ApiError(400, "BAD_REQUEST", "No file in the upload");
   if (file.size > MAX_UPLOAD_BYTES) throw new ApiError(413, "TOO_LARGE", "Files must be 4 MB or smaller");
-  const { ownerType, ownerId, kind } = meta.parse({
+  const { ownerType, ownerId, kind, encrypt } = meta.parse({
     ownerType: form.get("ownerType"),
     ownerId: form.get("ownerId"),
     kind: form.get("kind") ?? undefined,
+    encrypt: form.get("encrypt") ?? undefined,
   });
 
   const attachment = await (await vault()).addAttachment({
@@ -50,7 +53,12 @@ export const POST = route(async (req: NextRequest) => {
     kind,
     filename: file.name || "file",
     bytes: Buffer.from(await file.arrayBuffer()),
+    encrypt: encrypt === "true",
   });
-  await audit("attachment.upload", auditContextFrom(req), { entityType: "attachment", entityId: attachment.id });
+  await audit("attachment.upload", auditContextFrom(req), {
+    entityType: "attachment",
+    entityId: attachment.id,
+    detail: attachment.encrypted ? "encrypted" : "readable",
+  });
   return NextResponse.json({ attachment }, { status: 201 });
 });

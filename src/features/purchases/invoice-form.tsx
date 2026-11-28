@@ -36,7 +36,7 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
   const router = useRouter();
   const qc = useQueryClient();
   const { confirm, element: confirmDialog } = useWarningConfirm();
-  const { upload } = useUploader(null, "invoice");
+  const { upload, dialog: storageDialog } = useUploader(null, "invoice");
   const [files, setFiles] = useState<File[]>([]);
   const [rows, setRows] = useState<Row[]>(
     invoice?.items.length ? invoice.items.map((it, i) => ({ key: i, id: it.id, months: it.warrantyMonths ? String(it.warrantyMonths) : "" })) : [{ key: 0, months: "" }],
@@ -339,6 +339,7 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
         </Button>
       </div>
       {confirmDialog}
+      {storageDialog}
     </form>
   );
 }

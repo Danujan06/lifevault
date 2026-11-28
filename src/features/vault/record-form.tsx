@@ -30,7 +30,7 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
   const router = useRouter();
   const qc = useQueryClient();
   const { confirm, element: confirmDialog } = useWarningConfirm();
-  const { upload } = useUploader(null);
+  const { upload, dialog: storageDialog } = useUploader(null);
   const [files, setFiles] = useState<File[]>([]);
   const [fieldRows, setFieldRows] = useState<number[]>(mode === "create" ? [0] : []);
   const [busy, setBusy] = useState(false);
@@ -339,6 +339,7 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
         </Button>
       </div>
       {confirmDialog}
+      {storageDialog}
     </form>
   );
 }

@@ -50,6 +50,7 @@ test("invoice with two items and a receipt: progress bars, filters, Home, calend
   await page.getByRole("button", { name: "Add another item" }).click();
   await fillItem(page, 1, { name: "Microwave", brand: "Panasonic", price: "32500", months: "36" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByTestId("storage-choice").getByRole("button", { name: /^Encrypted/ }).click();
 
   await expect(page).toHaveURL(/\/purchases\/[0-9a-f-]{36}$/);
   const invoiceUrl = page.url();
@@ -57,6 +58,7 @@ test("invoice with two items and a receipt: progress bars, filters, Home, calend
   await expect(page.getByText("LKR 217,500.00")).toBeVisible(); // total = sum of prices
   await expect(page.getByTestId("attachment")).toHaveCount(1);
   await expect(page.getByTestId("attachment")).toContainText("receipt.jpg");
+  await expect(page.getByTestId("attachment")).toContainText("Encrypted");
   const items = page.getByTestId("invoice-item");
   await expect(items).toHaveCount(2);
   await expect(items.filter({ hasText: "Washing machine" }).getByTestId("warranty-status")).toHaveText("Expiring soon");

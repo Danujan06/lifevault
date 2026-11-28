@@ -23,7 +23,7 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
   const router = useRouter();
   const qc = useQueryClient();
   const { confirm, element: confirmDialog } = useWarningConfirm();
-  const { upload } = useUploader(null, "memo");
+  const { upload, dialog: storageDialog } = useUploader(null, "memo");
   const [files, setFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -182,6 +182,7 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
         </Button>
       </div>
       {confirmDialog}
+      {storageDialog}
     </form>
   );
 }

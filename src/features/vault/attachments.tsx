@@ -1,9 +1,18 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Camera, FileText, Loader2, Paperclip, Trash2, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { Camera, Eye, FileText, Loader2, Lock, Paperclip, Trash2, Upload } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { formatIsoDate } from "@/lib/format";
@@ -85,18 +94,74 @@ const DEFAULT_KIND: Record<OwnerType, string> = {
 const refreshAll = (qc: ReturnType<typeof useQueryClient>) =>
   Promise.all([vaultKeys.all, ["payments"], ["purchases"], ["memos"]].map((queryKey) => qc.invalidateQueries({ queryKey })));
 
+/**
+ * Asks, for every upload, how the files should be stored: encrypted (only LifeVault can open
+ * them; Drive shows a .bin) or as normal files you can open in Google Drive.
+ * Resolves true / false, or null when cancelled.
+ */
+export function useStorageChoice() {
+  const [count, setCount] = useState<number | null>(null);
+  const resolver = useRef<((v: boolean | null) => void) | null>(null);
+  const ask = useCallback(
+    (n: number) =>
+      new Promise<boolean | null>((resolve) => {
+        resolver.current = resolve;
+        setCount(n);
+      }),
+    [],
+  );
+  const close = (v: boolean | null) => {
+    resolver.current?.(v);
+    resolver.current = null;
+    setCount(null);
+  };
+  const element = (
+    <AlertDialog open={count !== null} onOpenChange={(open) => !open && close(null)}>
+      <AlertDialogContent data-testid="storage-choice">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{count === 1 ? "How should this file be stored?" : `How should these ${count} files be stored?`}</AlertDialogTitle>
+          <AlertDialogDescription>Location data is removed from photos either way.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="grid gap-2">
+          <Button className="h-auto justify-start py-3 text-left whitespace-normal" onClick={() => close(true)}>
+            <Lock />
+            <span>
+              <span className="block font-medium">Encrypted</span>
+              <span className="block text-xs opacity-90">Only LifeVault can open it. Drive shows an unreadable .bin file.</span>
+            </span>
+          </Button>
+          <Button variant="outline" className="h-auto justify-start py-3 text-left whitespace-normal" onClick={() => close(false)}>
+            <Eye />
+            <span>
+              <span className="block font-medium">Readable in Google Drive</span>
+              <span className="text-muted-foreground block text-xs">A normal photo or PDF you can open in Drive. Anyone who gets into your Google account can see it.</span>
+            </span>
+          </Button>
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={() => close(null)}>Don&apos;t upload</AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+  return { ask, element };
+}
+
 export function useUploader(ownerId: string | null, ownerType: OwnerType = "vault_record") {
   const qc = useQueryClient();
   const [pending, setPending] = useState<string[]>([]);
+  const { ask, element: dialog } = useStorageChoice();
 
   async function upload(files: File[], to = ownerId): Promise<number> {
-    if (!to) return 0;
+    if (!to || !files.length) return 0;
+    const encrypt = await ask(files.length);
+    if (encrypt === null) return 0;
     let ok = 0;
     for (const original of files) {
       setPending((p) => [...p, original.name]);
       try {
         const prepared = await prepareUpload(original);
-        await uploadAttachment(prepared, to, DEFAULT_KIND[ownerType], ownerType);
+        await uploadAttachment(prepared, to, DEFAULT_KIND[ownerType], ownerType, encrypt);
         ok++;
       } catch (err) {
         toast.error(err instanceof UploadPrepError ? err.message : `${original.name}: ${errorMessage(err)}`);
@@ -109,7 +174,8 @@ export function useUploader(ownerId: string | null, ownerType: OwnerType = "vaul
     return ok;
   }
 
-  return { upload, pending };
+  /** Render `dialog` wherever `upload` is used: it asks how to store each batch. */
+  return { upload, pending, dialog };
 }
 
 export function AttachmentGrid({
@@ -124,7 +190,7 @@ export function AttachmentGrid({
   emptyText?: string;
 }) {
   const qc = useQueryClient();
-  const { upload, pending } = useUploader(ownerId, ownerType);
+  const { upload, pending, dialog } = useUploader(ownerId, ownerType);
 
   async function remove(a: AttachmentDTO) {
     if (!confirm(`Delete "${a.filename}"? It goes to your Drive trash for 30 days.`)) return;
@@ -160,8 +226,11 @@ export function AttachmentGrid({
                 )}
                 <div className="p-2">
                   <p className="truncate text-sm font-medium">{a.filename}</p>
-                  <p className="text-muted-foreground text-xs">
-                    {sizeText(a.sizeBytes)} · {formatIsoDate(a.createdAt.slice(0, 10))}
+                  <p className="text-muted-foreground flex items-center gap-1 text-xs">
+                    {a.encrypted ? <Lock className="size-3 shrink-0" aria-label="Encrypted" /> : <Eye className="size-3 shrink-0" aria-label="Readable in Drive" />}
+                    <span className="truncate">
+                      {a.encrypted ? "Encrypted" : "Readable"} · {sizeText(a.sizeBytes)} · {formatIsoDate(a.createdAt.slice(0, 10))}
+                    </span>
                   </p>
                 </div>
               </a>
@@ -186,6 +255,7 @@ export function AttachmentGrid({
         </ul>
       )}
       <FilePickers onFiles={upload} disabled={pending.length > 0} compact />
+      {dialog}
     </DropZone>
   );
 }

@@ -132,9 +132,14 @@ test("attach a photo and a PDF; photos are converted to JPEG and served only whe
     { name: "IMG_0001.png", mimeType: "image/png", buffer: PNG },
     { name: "cr-book.pdf", mimeType: "application/pdf", buffer: PDF },
   ]);
+  // Every upload asks how to store it; this one goes in readable (a normal file in Drive).
+  const choice = page.getByTestId("storage-choice");
+  await expect(choice).toContainText("How should these 2 files be stored?");
+  await choice.getByRole("button", { name: /Readable in Google Drive/ }).click();
   const tiles = page.getByTestId("attachment");
   await expect(tiles).toHaveCount(2);
   await expect(tiles.nth(0)).toContainText("IMG_0001.jpg");
+  await expect(tiles.nth(0)).toContainText("Readable");
   await expect(tiles.nth(1)).toContainText("cr-book.pdf");
 
   const href = await tiles.nth(0).getByRole("link").getAttribute("href");

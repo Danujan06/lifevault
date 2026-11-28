@@ -1,8 +1,11 @@
 /** Where encrypted file bytes live. Callers never see storage-specific details. */
 export interface BlobStore {
   readonly kind: "memory" | "drive";
-  /** Stores bytes under a random name; returns an opaque id. */
-  put(bytes: Buffer): Promise<string>;
+  /**
+   * Stores bytes and returns an opaque id. Encrypted blobs get a random name; readable files
+   * pass `as` so they show up in Drive under their real name and type.
+   */
+  put(bytes: Buffer, as?: { name: string; mimeType: string }): Promise<string>;
   get(id: string): Promise<Buffer>;
   /** Moves to trash where the backend supports it (Drive keeps trash for 30 days). */
   remove(id: string): Promise<void>;

@@ -39,12 +39,14 @@ export class DriveBlobStore implements BlobStore {
     return created.data.id!;
   }
 
-  async put(bytes: Buffer): Promise<string> {
+  async put(bytes: Buffer, as?: { name: string; mimeType: string }): Promise<string> {
     const parent = await this.folder();
+    const name = as?.name ?? `${randomBytes(12).toString("hex")}.bin`;
+    const mimeType = as?.mimeType ?? "application/octet-stream";
     const res = await withRetry(() =>
       this.drive.files.create({
-        requestBody: { name: `${randomBytes(12).toString("hex")}.bin`, parents: [parent], mimeType: "application/octet-stream" },
-        media: { mimeType: "application/octet-stream", body: Readable.from(bytes) },
+        requestBody: { name, parents: [parent], mimeType },
+        media: { mimeType, body: Readable.from(bytes) },
         fields: "id",
       }),
     );

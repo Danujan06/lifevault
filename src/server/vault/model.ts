@@ -92,6 +92,8 @@ export interface AttachmentDTO {
   id: string;
   kind: AttachmentKind;
   filename: string;
+  /** false = stored as a normal file in Drive (readable there); true = encrypted blob. */
+  encrypted: boolean;
   contentType: string;
   sizeBytes: number;
   createdAt: string;

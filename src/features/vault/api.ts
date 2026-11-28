@@ -40,8 +40,10 @@ export async function uploadAttachment(
   ownerId: string,
   kind = "DOCUMENT",
   ownerType: "vault_record" | "payment" | "invoice" | "purchase_item" | "memo" = "vault_record",
+  encrypt = true,
 ): Promise<AttachmentDTO> {
   const form = new FormData();
+  form.set("encrypt", String(encrypt));
   form.set("file", file);
   form.set("ownerType", ownerType);
   form.set("ownerId", ownerId);

@@ -118,7 +118,8 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
   function toAttachmentDTO(r: StoredRow): AttachmentDTO {
     let filename = "file";
     try {
-      filename = dec(A, "filename", r.id, r.filename) || "file";
+      // Readable files keep their name in plain text; encrypted ones store it encrypted.
+      filename = (isEncrypted(r.filename) ? dec(A, "filename", r.id, r.filename) : r.filename) || "file";
     } catch {
       /* unreadable name; keep the placeholder */
     }
@@ -126,6 +127,7 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
       id: r.id,
       kind: (ATTACHMENT_KINDS as readonly string[]).includes(r.kind) ? (r.kind as AttachmentKind) : "DOCUMENT",
       filename,
+      encrypted: r.encrypted !== "false",
       contentType: r.content_type,
       sizeBytes: Number(r.size_bytes) || 0,
       createdAt: r.created_at,
@@ -297,6 +299,11 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
       kind: AttachmentKind;
       filename: string;
       bytes: Buffer;
+      /**
+       * false stores a normal file (Drive shows the real photo/PDF, readable by anyone with
+       * access to the Google account). Defaults to encrypted.
+       */
+      encrypt?: boolean;
     }): Promise<AttachmentDTO> {
       const ownerTable = OWNER_TABLES[args.ownerType];
       if (!ownerTable) throw new ValidationError("Unsupported attachment owner");
@@ -307,11 +314,13 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
       const type = sniffType(args.bytes);
       if (!type) throw new ValidationError("Only JPEG, PNG, WebP photos and PDF files are supported");
 
-      const clean = stripImageMetadata(args.bytes, type);
+      const clean = stripImageMetadata(args.bytes, type); // location data is removed either way
       const id = randomUUID();
-      const fileKey = newFileKey();
-      const blob = encryptFile(clean, fileKey, `${A}:blob:${id}`);
-      const blobId = await blobs.put(blob);
+      const encrypt = args.encrypt !== false;
+      const name = safeFilename(args.filename, EXTENSION[type]);
+      const fileKey = encrypt ? newFileKey() : null;
+      const blob = fileKey ? encryptFile(clean, fileKey, `${A}:blob:${id}`) : clean;
+      const blobId = await blobs.put(blob, fileKey ? undefined : { name, mimeType: type });
       try {
         const [row] = await store.insert(A, [
           {
@@ -319,12 +328,13 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
             owner_type: args.ownerType,
             owner_id: args.ownerId,
             kind: args.kind,
-            filename: enc(A, "filename", id, safeFilename(args.filename, EXTENSION[type])),
+            filename: fileKey ? enc(A, "filename", id, name) : name,
             content_type: type,
             size_bytes: String(clean.length),
             blob_id: blobId,
-            file_key: enc(A, "file_key", id, fileKey.toString("base64")),
+            file_key: fileKey ? enc(A, "file_key", id, fileKey.toString("base64")) : "",
             sha256: createHash("sha256").update(blob).digest("hex"),
+            encrypted: String(encrypt),
           },
         ]);
         return toAttachmentDTO(row);
@@ -350,11 +360,16 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
     async getAttachment(id: string): Promise<{ meta: AttachmentDTO; bytes: Buffer }> {
       const row = await store.get(A, id);
       if (!row || row.deleted_at) throw new NotFoundError(A, id);
-      const fileKey = Buffer.from(dec(A, "file_key", id, row.file_key), "base64");
       const blob = await blobs.get(row.blob_id);
       if (row.sha256 && createHash("sha256").update(blob).digest("hex") !== row.sha256) {
         throw new Error("Stored file failed its integrity check");
       }
+      if (row.encrypted === "false") {
+        // A readable file must still be one of the allowed types (it could have been swapped in Drive).
+        if (sniffType(blob) !== row.content_type) throw new Error("Stored file failed its integrity check");
+        return { meta: toAttachmentDTO(row), bytes: blob };
+      }
+      const fileKey = Buffer.from(dec(A, "file_key", id, row.file_key), "base64");
       return { meta: toAttachmentDTO(row), bytes: decryptFile(blob, fileKey, `${A}:blob:${id}`) };
     },
 
