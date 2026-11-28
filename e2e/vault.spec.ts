@@ -142,14 +142,25 @@ test("attach a photo and a PDF; photos are converted to JPEG and served only whe
   await expect(tiles.nth(0)).toContainText("Readable");
   await expect(tiles.nth(1)).toContainText("cr-book.pdf");
 
-  const href = await tiles.nth(0).getByRole("link").getAttribute("href");
-  const img = await page.request.get(href!);
+  // Files open in the in-app viewer (not a new tab), with a Close button.
+  await tiles.nth(0).getByRole("button", { name: "Open IMG_0001.jpg" }).click();
+  const viewer = page.getByTestId("attachment-viewer");
+  await expect(viewer.getByRole("img", { name: "IMG_0001.jpg" })).toBeVisible();
+  await expect(viewer.getByRole("link", { name: "Download" })).toHaveAttribute("href", /\/api\/attachments\/[0-9a-f-]+\?download=1$/);
+  const href = (await viewer.getByRole("img", { name: "IMG_0001.jpg" }).getAttribute("src"))!;
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(viewer).toHaveCount(0);
+  await tiles.nth(1).getByRole("button", { name: "Open cr-book.pdf" }).click();
+  await expect(viewer.locator("iframe")).toHaveAttribute("src", /\/api\/attachments\//);
+  await viewer.getByRole("button", { name: "Close" }).click();
+
+  const img = await page.request.get(href);
   expect(img.status()).toBe(200);
   expect(img.headers()["content-type"]).toBe("image/jpeg");
   expect(img.headers()["cache-control"]).toContain("no-store");
 
   const stranger = await browser.newContext();
-  expect((await stranger.request.get(new URL(href!, page.url()).toString())).status()).toBe(401);
+  expect((await stranger.request.get(new URL(href, page.url()).toString())).status()).toBe(401);
   await stranger.close();
 
   page.once("dialog", (d) => d.accept());
