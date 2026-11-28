@@ -1,6 +1,6 @@
 "use client";
 
-import { Laptop, Lock, LogOut, Moon, ShieldOff, Sun } from "lucide-react";
+import { Laptop, Lock, LogOut, Moon, ScanFace, ShieldOff, Sun, Trash2 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { api, ApiRequestError } from "@/lib/api";
+import { addFaceId, biometricName, canUseFaceId, devicePasskeyId, forgetDevicePasskey, prepareFaceId, type RegOptions } from "@/lib/passkey";
+import { formatIsoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CalendarFeedCard } from "@/features/notifications/calendar-feed-card";
 import { NotificationsCard } from "@/features/notifications/notifications-card";
@@ -33,6 +35,7 @@ export function SettingsClient({ email, storeKind, idleMinutes, timezone, curren
       <CalendarFeedCard />
       <AppearanceCard />
       <PinCard idleMinutes={idleMinutes} />
+      <FaceIdCard />
       <Card>
         <CardHeader>
           <CardTitle>Account</CardTitle>
@@ -183,6 +186,157 @@ function PinCard({ idleMinutes }: { idleMinutes: number }) {
             Change PIN
           </Button>
         </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+interface PasskeyRow {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string;
+}
+
+/** Face ID / fingerprint unlock instead of the PIN. Offered on phones and tablets only. */
+function FaceIdCard() {
+  const [supported, setSupported] = useState<boolean | null>(null);
+  const [list, setList] = useState<PasskeyRow[]>([]);
+  const [mine, setMine] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [askPin, setAskPin] = useState(false);
+  const [prepared, setPrepared] = useState<RegOptions | null>(null);
+  const name = typeof window === "undefined" ? "Face ID" : biometricName();
+
+  async function load() {
+    const r = await api<{ passkeys: PasskeyRow[] }>("/api/passkeys");
+    setList(r.passkeys);
+    const id = devicePasskeyId();
+    if (id && !r.passkeys.some((p) => p.id === id)) forgetDevicePasskey();
+    setMine(id && r.passkeys.some((p) => p.id === id) ? id : null);
+  }
+
+  useEffect(() => {
+    void canUseFaceId().then((ok) => {
+      setSupported(ok);
+      return load();
+    }).catch(() => {});
+  }, []);
+
+  function failed(err: unknown) {
+    if (err instanceof ApiRequestError) toast.error(err.code === "WRONG_PIN" ? "Wrong PIN" : err.message);
+    else if (err instanceof Error && (err.name === "NotAllowedError" || err.name === "AbortError")) toast.error(`${name} was cancelled`);
+    else if (err instanceof Error && err.name === "InvalidStateError") toast.error(`${name} is already set up on this device`);
+    else toast.error(`Couldn't turn on ${name}`);
+  }
+
+  /** Step 1: check the PIN and get a challenge. */
+  async function checkPin(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const pin = String(new FormData(e.currentTarget).get("pin") ?? "");
+    if (pin.length < 4) return toast.error("Enter your PIN.");
+    setBusy(true);
+    try {
+      setPrepared(await prepareFaceId(pin));
+    } catch (err) {
+      failed(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Step 2: the tap that shows the Face ID prompt. */
+  async function turnOn() {
+    if (!prepared) return;
+    setBusy(true);
+    try {
+      const ua = navigator.userAgent;
+      const device = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android phone" : "This device";
+      await addFaceId(prepared, device);
+      toast.success(`${name} is on. Use it next time LifeVault locks.`);
+      setAskPin(false);
+      await load();
+    } catch (err) {
+      failed(err);
+    } finally {
+      setPrepared(null);
+      setBusy(false);
+    }
+  }
+
+  async function remove(p: PasskeyRow) {
+    if (!confirm(p.id === mine ? `Turn off ${name} on this device? You'll unlock with your PIN.` : `Remove "${p.name}"? It won't be able to unlock LifeVault.`)) return;
+    try {
+      await api("/api/passkeys", { method: "DELETE", body: { id: p.id } });
+      if (p.id === mine) forgetDevicePasskey();
+      toast.success("Removed");
+      await load();
+    } catch (err) {
+      toast.error(err instanceof ApiRequestError ? err.message : "Couldn't remove it");
+    }
+  }
+
+  if (supported === null) return null;
+  if (!supported && list.length === 0) return null;
+
+  return (
+    <Card data-testid="faceid-card">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ScanFace className="text-primary size-5" />
+          {supported ? `Unlock with ${name}` : "Face ID devices"}
+        </CardTitle>
+        <CardDescription>
+          {supported
+            ? `Unlock with ${name} instead of typing your PIN. Your PIN still works, and is needed if ${name} fails.`
+            : "Phones that can unlock LifeVault with Face ID. Set it up from the phone."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {list.length > 0 && (
+          <ul className="divide-y rounded-lg border">
+            {list.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 p-3 text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">
+                    {p.name}
+                    {p.id === mine && <span className="text-primary ml-2 text-xs">This device</span>}
+                  </p>
+                  <p className="text-muted-foreground text-xs">
+                    Added {formatIsoDate(p.createdAt.slice(0, 10))}
+                    {p.lastUsedAt && ` · last used ${formatIsoDate(p.lastUsedAt.slice(0, 10))}`}
+                  </p>
+                </div>
+                <Button variant="ghost" size="icon" className="size-10" onClick={() => remove(p)} aria-label={`Remove ${p.name}`}>
+                  <Trash2 />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {supported && !mine && !askPin && (
+          <Button className="h-11" onClick={() => setAskPin(true)}>
+            <ScanFace />
+            Turn on {name}
+          </Button>
+        )}
+        {supported && !mine && askPin && prepared && (
+          <Button className="h-11" onClick={turnOn} disabled={busy} data-testid="faceid-confirm">
+            <ScanFace />
+            {busy ? "Waiting…" : `Use ${name} now`}
+          </Button>
+        )}
+        {supported && !mine && askPin && !prepared && (
+          <form onSubmit={checkPin} className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+            <div className="space-y-2">
+              <Label htmlFor="faceid-pin">Confirm with your PIN</Label>
+              <PinInput id="faceid-pin" name="pin" className="h-11 text-lg" autoFocus />
+            </div>
+            <Button type="submit" className="h-11" disabled={busy}>
+              {busy ? "Waiting…" : "Continue"}
+            </Button>
+          </form>
+        )}
       </CardContent>
     </Card>
   );

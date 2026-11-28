@@ -8,6 +8,7 @@ import { EncryptJWT, SignJWT, jwtDecrypt, jwtVerify } from "jose";
 
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 export const OAUTH_TTL_SECONDS = 10 * 60;
+export const WEBAUTHN_TTL_SECONDS = 5 * 60;
 const ISSUER = "lifevault";
 
 function deriveKey(secret: string, purpose: string): Uint8Array {
@@ -97,6 +98,27 @@ export async function openOAuthState(secret: string, token: string | undefined):
     const { state, verifier, nonce, next } = payload as Record<string, unknown>;
     if ([state, verifier, nonce, next].some((v) => typeof v !== "string")) return null;
     return { state, verifier, nonce, next } as OAuthState;
+  } catch {
+    return null;
+  }
+}
+
+/** A Face ID / passkey challenge, bound to the session and to what it's for (add or unlock). */
+export async function signWebAuthnChallenge(secret: string, c: { sid: string; challenge: string; purpose: "register" | "unlock" }): Promise<string> {
+  return new SignJWT({ typ: "webauthn", ...c })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuer(ISSUER)
+    .setIssuedAt()
+    .setExpirationTime(`${WEBAUTHN_TTL_SECONDS}s`)
+    .sign(deriveKey(secret, "webauthn"));
+}
+
+export async function verifyWebAuthnChallenge(secret: string, token: string | undefined, sid: string, purpose: "register" | "unlock"): Promise<string | null> {
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, deriveKey(secret, "webauthn"), { issuer: ISSUER, algorithms: ["HS256"] });
+    if (payload.typ !== "webauthn" || payload.sid !== sid || payload.purpose !== purpose || typeof payload.challenge !== "string") return null;
+    return payload.challenge;
   } catch {
     return null;
   }

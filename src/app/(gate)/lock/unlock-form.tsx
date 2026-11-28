@@ -1,12 +1,13 @@
 "use client";
 
-import { Lock } from "lucide-react";
+import { Lock, ScanFace } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PinInput } from "@/components/pin-input";
 import { Button } from "@/components/ui/button";
 import { api, ApiRequestError } from "@/lib/api";
+import { biometricName, forgetDevicePasskey, hasDevicePasskey, prepareUnlock, unlockWithFaceId, type AuthOptions } from "@/lib/passkey";
 
-export function UnlockForm({ next, email }: { next: string; email: string }) {
+export function UnlockForm({ next, email, faceId }: { next: string; email: string; faceId: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Uncontrolled input: digits typed before hydration on a slow phone are kept.
@@ -14,10 +15,61 @@ export function UnlockForm({ next, email }: { next: string; email: string }) {
   const [ready, setReady] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Face ID is offered only on the device it was added on (and only if the server still has it).
+  const [bio, setBio] = useState<string | null>(null);
+  const tried = useRef(false);
+  // A fresh challenge is fetched ahead of the tap, so the tap goes straight to the Face ID prompt.
+  const options = useRef<Promise<AuthOptions> | null>(null);
+
+  async function faceIdUnlock(auto = false) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const opts = await (options.current ?? prepareUnlock());
+      options.current = null;
+      await unlockWithFaceId(opts);
+      window.location.replace(next);
+    } catch (err) {
+      if (err instanceof ApiRequestError && (err.code === "UNAUTHENTICATED" || err.code === "SIGNED_OUT")) {
+        window.location.replace("/login");
+        return;
+      }
+      // Cancelled or blocked: quietly fall back to the PIN (say so only when the user tapped).
+      const cancelled = err instanceof Error && (err.name === "NotAllowedError" || err.name === "AbortError");
+      if (!auto && !cancelled) setError(`${biometricName()} didn't work. Enter your PIN.`);
+      if (err instanceof ApiRequestError && err.code === "NOT_FOUND") {
+        forgetDevicePasskey();
+        setBio(null);
+      }
+      // Each challenge works once: get the next one ready for the button.
+      if (hasDevicePasskey()) {
+        options.current = prepareUnlock();
+        options.current.catch(() => {});
+      }
+      inputRef.current?.focus();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setReady(true);
-    inputRef.current?.focus();
+    if (faceId && hasDevicePasskey()) {
+      setBio(biometricName());
+      // Try straight away; if the browser wants a tap first, the button is there.
+      options.current = prepareUnlock();
+      options.current.catch(() => {});
+      if (!tried.current) {
+        tried.current = true;
+        void faceIdUnlock(true);
+      }
+    } else {
+      if (!faceId) forgetDevicePasskey();
+      inputRef.current?.focus();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function submit(e: React.FormEvent) {
@@ -66,7 +118,7 @@ export function UnlockForm({ next, email }: { next: string; email: string }) {
             <Lock className="size-6" aria-hidden />
           </div>
           <h1 className="text-xl font-semibold">LifeVault is locked</h1>
-          <p className="text-muted-foreground text-sm">Enter your PIN to continue.</p>
+          <p className="text-muted-foreground text-sm">{bio ? `Use ${bio} or enter your PIN.` : "Enter your PIN to continue."}</p>
         </div>
         <label className="sr-only" htmlFor="pin">
           PIN
@@ -80,6 +132,12 @@ export function UnlockForm({ next, email }: { next: string; email: string }) {
         <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={!ready || busy}>
           {busy ? "Unlocking…" : "Unlock"}
         </Button>
+        {bio && (
+          <Button type="button" variant="outline" size="lg" className="h-12 w-full text-base" disabled={busy} onClick={() => faceIdUnlock()} data-testid="faceid-unlock">
+            <ScanFace className="size-5" />
+            Unlock with {bio}
+          </Button>
+        )}
         <div className="text-muted-foreground text-xs">
           Signed in as {email}.{" "}
           <button type="button" onClick={signOut} className="text-foreground underline underline-offset-4">

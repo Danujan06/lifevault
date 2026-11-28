@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { listPasskeys } from "@/server/auth/passkeys";
 import { requirePage } from "@/server/auth/session";
 import { safeNext } from "@/server/auth/tokens";
 import { UnlockForm } from "./unlock-form";
@@ -12,5 +13,6 @@ export default async function LockPage({ searchParams }: PageProps<"/lock">) {
   const state = await requirePage({ unlocked: false });
   if (!state.pinSet) redirect("/setup-pin");
   if (state.unlocked) redirect(next);
-  return <UnlockForm next={next} email={state.session.email} />;
+  const faceId = (await listPasskeys()).length > 0;
+  return <UnlockForm next={next} email={state.session.email} faceId={faceId} />;
 }

@@ -77,7 +77,7 @@ export function clearUnlock(res: NextResponse): void {
 }
 
 export function clearAll(res: NextResponse): void {
-  for (const kind of ["session", "unlock", "oauth"] as const) {
+  for (const kind of ["session", "unlock", "oauth", "webauthn"] as const) {
     for (const name of allCookieNames(kind)) res.cookies.set(name, "", { path: "/", maxAge: 0, secure: name.startsWith("__Host-") });
   }
 }
