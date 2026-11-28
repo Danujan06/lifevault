@@ -20,8 +20,11 @@ test("navigation matches the device: sidebar on desktop, bottom bar on iPhone", 
     const plusBox = (await bottomBar.getByRole("button", { name: "Quick capture" }).boundingBox())!;
     expect(Math.abs(plusBox.x + plusBox.width / 2 - (navBox.x + navBox.width / 2))).toBeLessThan(4);
 
-    // Memos, Calendar and Settings live in the top-bar menu.
+    await expect(bottomBar.getByRole("link", { name: "To-dos" })).toBeVisible();
+
+    // Purchases, Memos, Calendar and Settings live in the top-bar menu.
     await page.getByRole("button", { name: "Menu" }).click();
+    await expect(page.getByRole("dialog").getByRole("link", { name: "Purchases" })).toBeVisible();
     await page.getByRole("dialog").getByRole("link", { name: "Settings" }).click();
     await expect(page).toHaveURL(/\/settings$/);
 

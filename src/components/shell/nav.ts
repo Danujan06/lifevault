@@ -29,20 +29,20 @@ export const SIDEBAR_NAV: NavItem[] = [
 
 export const SIDEBAR_FOOTER: NavItem[] = [{ href: "/settings", label: "Settings", icon: Settings }];
 
-/** iPhone bottom bar, 5 slots: Home · Vault · [+] · Payments · Purchases */
+/** iPhone bottom bar, 5 slots: Home · Vault · [+] · Payments · To-dos (the daily-use pages) */
 export const BOTTOM_NAV_LEFT: NavItem[] = [
   { href: "/", label: "Home", icon: Home },
   { href: "/vault", label: "Vault", icon: KeyRound },
 ];
 export const BOTTOM_NAV_RIGHT: NavItem[] = [
   { href: "/payments", label: "Payments", icon: CreditCard },
-  { href: "/purchases", label: "Purchases", icon: ShoppingBag },
+  { href: "/todos", label: "To-dos", icon: ListTodo },
 ];
 
 /** iPhone top-bar menu (☰). */
 export const MENU_NAV: NavItem[] = [
+  { href: "/purchases", label: "Purchases", icon: ShoppingBag },
   { href: "/memos", label: "Memos", icon: StickyNote },
-  { href: "/todos", label: "To-dos", icon: ListTodo },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
