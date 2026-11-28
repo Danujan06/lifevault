@@ -86,7 +86,7 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
   return (
     <form onSubmit={submit} method="post" noValidate className="space-y-4">
       <Card>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <RequiredLegend className="sm:col-span-2" />
           <div className="space-y-1 sm:col-span-2">
             <Label htmlFor="title">

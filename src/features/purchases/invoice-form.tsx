@@ -174,7 +174,7 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
       )}
 
       <Card>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <RequiredLegend className="sm:col-span-2" />
           <div className="space-y-1">
             <Label htmlFor="store">
@@ -240,7 +240,7 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
                 </Button>
               )}
             </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
+            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1 sm:col-span-2">
                 <Label htmlFor={p("itemName")}>
                   Item

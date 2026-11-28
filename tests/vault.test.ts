@@ -4,7 +4,7 @@ import { parseKeyring } from "@/server/crypto/aead";
 import { MemoryBlobStore } from "@/server/files/blob-store";
 import { MemoryStore } from "@/server/store/memory-store";
 import { NeedsConfirmationError, ValidationError } from "@/server/vault/errors";
-import { recordInput, type RecordInput } from "@/server/vault/model";
+import { fieldUpdate, recordInput, type RecordInput } from "@/server/vault/model";
 import { createVaultService, maskHint, safeFilename, type VaultService } from "@/server/vault/service";
 import { jpegWithExif } from "./files.test";
 
@@ -150,5 +150,12 @@ describe("helpers", () => {
     expect(safeFilename('../../etc/"passwd".exe', "pdf")).toBe("_.._etc_passwd_.pdf");
     expect(safeFilename("Licence (front).HEIC", "jpg")).toBe("Licence (front).jpg");
     expect(safeFilename("", "png")).toBe("file.png");
+  });
+});
+
+describe("field updates", () => {
+  it("only changes the keys that were sent (pinning must not drop the PIN requirement)", () => {
+    expect(fieldUpdate.parse({ pinned: true })).toEqual({ pinned: true, acknowledgeWarnings: false });
+    expect(fieldUpdate.parse({ requirePin: true })).toEqual({ requirePin: true, acknowledgeWarnings: false });
   });
 });

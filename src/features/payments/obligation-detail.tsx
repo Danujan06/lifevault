@@ -81,7 +81,7 @@ export function ObligationDetail({ id }: { id: string }) {
       </div>
 
       <Card>
-        <CardContent className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
+        <CardContent className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
           <Fact label="Schedule" value={describeSchedule(o)} />
           <Fact label="Amount" value={o.amountVaries || !o.amount ? "Varies" : formatMoney(Number(o.amount), o.currency)} />
           <Fact label="Status" value={o.status === "ACTIVE" ? (o.autoDebit ? "Active · auto-debit" : "Active") : o.status === "PAUSED" ? "Paused" : "Ended"} />
@@ -112,7 +112,7 @@ export function ObligationDetail({ id }: { id: string }) {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Upcoming</CardTitle>

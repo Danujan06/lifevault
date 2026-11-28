@@ -107,7 +107,7 @@ export function TaskDialog({
             />
             <FieldError id="task-title-error" message={errors.title} />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="task-startDate">
                 {task && task.repeat !== "NONE" ? "Starts" : "Date"}
@@ -137,9 +137,9 @@ export function TaskDialog({
           </div>
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Remind me</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <div className="flex flex-wrap gap-x-4">
               {REMIND_CHOICES.map((c) => (
-                <label key={c.days} className="flex items-center gap-2 text-sm">
+                <label key={c.days} className="flex min-h-11 items-center gap-2 text-sm">
                   <input type="checkbox" name={`remind-${c.days}`} defaultChecked={offsets.includes(c.days)} className={checkClass} /> {c.label}
                 </label>
               ))}

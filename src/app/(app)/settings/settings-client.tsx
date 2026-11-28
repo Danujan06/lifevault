@@ -164,7 +164,7 @@ function PinCard({ idleMinutes }: { idleMinutes: number }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={save} method="post" className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <form onSubmit={save} method="post" className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <div className="space-y-2">
             <Label htmlFor="current-pin">
               Current PIN

@@ -48,7 +48,17 @@ export const fieldInput = z.object({
 });
 export type FieldInput = z.infer<typeof fieldInput>;
 
-export const fieldUpdate = fieldInput.partial().extend({ acknowledgeWarnings: z.boolean().default(false) });
+/**
+ * A patch: only the keys sent are changed. Built without `.partial()` because zod still applies
+ * defaults to missing keys, so `{ pinned: true }` would also reset `requirePin` to false.
+ */
+export const fieldUpdate = z.object({
+  label: fieldInput.shape.label.optional(),
+  value: fieldInput.shape.value.optional(),
+  requirePin: z.boolean().optional(),
+  pinned: z.boolean().optional(),
+  acknowledgeWarnings: z.boolean().default(false),
+});
 export type FieldUpdate = z.infer<typeof fieldUpdate>;
 
 export const createRecordInput = z.object({

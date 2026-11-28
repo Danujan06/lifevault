@@ -92,7 +92,7 @@ export function PayDialog({
             </DialogDescription>
           </DialogHeader>
           <RequiredLegend />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="paidOn">
                 {confirmDebit ? "Debited on" : "Paid on"}

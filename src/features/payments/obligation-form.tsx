@@ -131,7 +131,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
   return (
     <form onSubmit={submit} method="post" noValidate className="space-y-4">
       <Card>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <RequiredLegend className="sm:col-span-2" />
           <div className="space-y-1 sm:col-span-2">
             <Label htmlFor="type">
@@ -213,7 +213,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
         <CardHeader>
           <CardTitle className="text-base">Schedule</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {isCard ? (
             <>
               <div className="space-y-1">
@@ -319,7 +319,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
           <CardTitle className="text-base">Reminders and links</CardTitle>
           <CardDescription>Reminders show on Home, in the calendar and in the daily notification.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <fieldset className="space-y-2 sm:col-span-2">
             <legend className="mb-2 text-sm font-medium">Remind me</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">

@@ -20,7 +20,7 @@ export default function DashboardPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{greeting(now)}</h1>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <DashCard title="Overdue & due in 14 days" icon={AlarmClock} className="lg:col-span-2" plain>
           <AttentionList />
         </DashCard>

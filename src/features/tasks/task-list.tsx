@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { daysUntil, formatIsoDate } from "@/lib/format";
+import { daysUntil, formatIsoDate, todayIso } from "@/lib/format";
 import { urgencyOf } from "@/lib/payment-meta";
 import { dueAction } from "@/features/payments/api";
 import { UrgencyBadge } from "@/features/payments/urgency-badge";
@@ -53,8 +53,11 @@ export function TaskList() {
     }
   }
 
-  const open_ = (data ?? []).filter((t) => t.next);
-  const finished = (data ?? []).filter((t) => !t.next);
+  // No open occurrence means done, unless it starts beyond the reminder horizon (about 13 months).
+  const today = todayIso();
+  const startsLater = (t: TaskDTO) => !t.next && t.startDate > today;
+  const open_ = (data ?? []).filter((t) => t.next || startsLater(t));
+  const finished = (data ?? []).filter((t) => !t.next && !startsLater(t));
 
   return (
     <div className="space-y-4">
@@ -85,9 +88,15 @@ export function TaskList() {
           return (
             <li key={t.id} className="flex items-center gap-3 p-3" data-testid="task-row">
               <div className="min-w-0 flex-1">
-                <p className={t.next ? "truncate font-medium" : "text-muted-foreground truncate font-medium line-through"}>{t.title}</p>
+                <p className={t.next || startsLater(t) ? "truncate font-medium" : "text-muted-foreground truncate font-medium line-through"}>{t.title}</p>
                 <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                  {t.next && days !== null ? <UrgencyBadge urgency={urgencyOf(days, false)} daysLeft={days} dueDate={t.next.dueDate} /> : <span>Done</span>}
+                  {t.next && days !== null ? (
+                    <UrgencyBadge urgency={urgencyOf(days, false)} daysLeft={days} dueDate={t.next.dueDate} />
+                  ) : startsLater(t) ? (
+                    <span>Starts {formatIsoDate(t.startDate)}</span>
+                  ) : (
+                    <span>Done</span>
+                  )}
                   {t.repeat !== "NONE" && (
                     <span className="flex items-center gap-1">
                       <Repeat className="size-3" />

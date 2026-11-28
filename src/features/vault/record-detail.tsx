@@ -84,7 +84,7 @@ export function RecordDetail({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1fr]">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Secure numbers</CardTitle>
@@ -243,7 +243,7 @@ function AddFieldForm({ recordId }: { recordId: string }) {
       }}
     >
       <RequiredLegend />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="new-field-label" className="text-xs">
             Label

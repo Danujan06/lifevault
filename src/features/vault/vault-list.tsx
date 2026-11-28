@@ -86,7 +86,7 @@ export function VaultList() {
 
       {data && data.length > 0 && filtered.length === 0 && <p className="text-muted-foreground text-sm">Nothing matches.</p>}
 
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((r) => {
           const Icon = CATEGORY_META[r.category].icon;
           return (

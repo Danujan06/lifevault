@@ -16,10 +16,16 @@ export const revealBody = z.object({
  * the lock screen, so this endpoint can't be used to brute-force the PIN.
  * Returns a Response to send instead (wrong PIN / signed out), or null when allowed.
  */
-export async function pinGate(req: NextRequest, requirePin: boolean, pin: string | undefined, entityId: string) {
+export async function pinGate(
+  req: NextRequest,
+  requirePin: boolean,
+  pin: string | undefined,
+  entityId: string,
+  missingPinMessage = "Enter your PIN to see this value",
+) {
   if (!requirePin) return null;
   const ctx = auditContextFrom(req);
-  if (!pin) throw new ApiError(403, "PIN_REQUIRED", "Enter your PIN to see this value");
+  if (!pin) throw new ApiError(403, "PIN_REQUIRED", missingPinMessage);
   const result = await attemptPin(pin);
   if (result.ok) return null;
   await audit("secret.reveal_denied", ctx, { entityType: "secure_field", entityId });

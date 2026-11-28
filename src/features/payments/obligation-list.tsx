@@ -47,7 +47,7 @@ export function ObligationList() {
         </div>
       )}
 
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {active.map((o) => (
           <ObligationCard key={o.id} o={o} />
         ))}
@@ -55,7 +55,7 @@ export function ObligationList() {
       {inactive.length > 0 && (
         <>
           <h2 className="text-muted-foreground pt-2 text-sm font-medium">Paused or ended</h2>
-          <ul className="grid gap-3 opacity-80 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 opacity-80 sm:grid-cols-2">
             {inactive.map((o) => (
               <ObligationCard key={o.id} o={o} />
             ))}

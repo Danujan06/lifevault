@@ -144,7 +144,7 @@ function ItemCard({ item, files, highlighted }: { item: PurchaseItemDTO; files: 
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           <WarrantyBar item={item} />
-          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-3">
             {item.price && <Fact label="Price" value={formatMoney(Number(item.price), item.currency)} />}
             {item.serialNo && <Fact label="Serial no." value={item.serialNo} mono />}
             <Fact label="Warranty" value={item.warrantyMonths ? `${item.warrantyMonths} months, to ${formatIsoDate(item.warrantyExpiry)}` : "None"} />

@@ -172,7 +172,7 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
       )}
 
       <Card>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <RequiredLegend className="sm:col-span-2" />
           <div className="space-y-2">
             <Label htmlFor="category">Category</Label>
@@ -261,7 +261,7 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
           </CardHeader>
           <CardContent className="space-y-4">
             {fieldRows.map((i, idx) => (
-              <div key={i} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1.4fr_auto]" data-testid="field-row">
+              <div key={i} className="grid grid-cols-1 gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_1.4fr_auto]" data-testid="field-row">
                 <div className="space-y-1">
                   <Label htmlFor={`field-${i}-label`} className="text-xs">
                     Label

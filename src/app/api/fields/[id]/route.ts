@@ -17,7 +17,7 @@ export const PUT = route(async (req: NextRequest, ctx: RouteContext<"/api/fields
   // Turning off "Ask for PIN" would let the value be revealed without the PIN, so it needs the PIN itself.
   if (update.requirePin === false) {
     const current = await v.getField(id);
-    const denied = await pinGate(req, current.requirePin, pin, id);
+    const denied = await pinGate(req, current.requirePin, pin, id, "Enter your PIN to turn off this protection");
     if (denied) return denied;
   }
   const field = await v.updateField(id, update);
