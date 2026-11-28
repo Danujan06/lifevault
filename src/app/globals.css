@@ -57,9 +57,9 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  /* Indigo theme (#3B47C4) with amber for "due soon" */
-  --primary: #3b47c4;
-  --primary-foreground: #ffffff;
+  /* Teal theme with amber for "due soon" (the app icon stays indigo) */
+  --primary: oklch(0.46 0.09 195);
+  --primary-foreground: oklch(0.985 0 0);
   --success: oklch(0.55 0.13 150);
   --warning: #f59e0b;
   --secondary: oklch(0.97 0 0);
@@ -71,7 +71,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: #8b93e6;
+  --ring: oklch(0.7 0.08 195);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -79,9 +79,9 @@
   --chart-5: oklch(0.269 0 0);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #3b47c4;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e8eafb;
+  --sidebar-primary: oklch(0.46 0.09 195);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.95 0.025 195);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
@@ -94,8 +94,8 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: #8b93f0;
-  --primary-foreground: #0f1240;
+  --primary: oklch(0.72 0.1 195);
+  --primary-foreground: oklch(0.18 0.02 195);
   --success: oklch(0.7 0.14 150);
   --warning: #fbbf24;
   --secondary: oklch(0.269 0 0);
@@ -107,7 +107,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: #5b64d6;
+  --ring: oklch(0.55 0.08 195);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -115,9 +115,9 @@
   --chart-5: oklch(0.269 0 0);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: #8b93f0;
-  --sidebar-primary-foreground: #0f1240;
-  --sidebar-accent: #23285a;
+  --sidebar-primary: oklch(0.72 0.1 195);
+  --sidebar-primary-foreground: oklch(0.18 0.02 195);
+  --sidebar-accent: oklch(0.3 0.04 195);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
