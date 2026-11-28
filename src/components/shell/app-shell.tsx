@@ -2,8 +2,8 @@
 
 import { ChevronLeft, ChevronRight, Lock, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Brand, BrandMark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { CommandPalette, usePaletteShortcut } from "./command-palette";
 import { IdleLock, lockNow } from "./idle-lock";
 import { InstallHint } from "./install-hint";
-import { backTarget, BOTTOM_NAV_LEFT, BOTTOM_NAV_RIGHT, isActive, MENU_NAV, SIDEBAR_FOOTER, SIDEBAR_NAV, type NavItem } from "./nav";
+import { backTarget, historyBack, BOTTOM_NAV_LEFT, BOTTOM_NAV_RIGHT, isActive, MENU_NAV, SIDEBAR_FOOTER, SIDEBAR_NAV, type NavItem } from "./nav";
 import { QuickCapture } from "./quick-capture";
 
 const COLLAPSE_KEY = "lv.sidebar.collapsed";
@@ -22,7 +22,18 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
   const [captureOpen, setCaptureOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const back = backTarget(pathname);
+  const router = useRouter();
+  // The page the user was on before this one (in-app navigations only), for the back button.
+  const [previous, setPrevious] = useState<string | null>(null);
+  const lastPath = useRef<string | null>(null);
+  useEffect(() => {
+    // Tracks client-side navigation history; not derivable during render.
+    if (lastPath.current !== null && lastPath.current !== pathname) setPrevious(lastPath.current);
+    lastPath.current = pathname;
+  }, [pathname]);
+  const up = backTarget(pathname);
+  const viaHistory = up ? historyBack(pathname, previous) : null;
+  const back = up && viaHistory ? { ...up, label: viaHistory.label } : up;
   usePaletteShortcut(setSearchOpen);
 
   useEffect(() => {
@@ -113,7 +124,16 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
         <header className="bg-background/90 pt-safe sticky top-0 z-30 border-b backdrop-blur md:hidden">
           <div className="flex h-12 items-center justify-between gap-2 pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))]">
             {back ? (
-              <Link href={back.href} className="text-primary flex h-11 min-w-11 items-center pr-3 text-base font-medium" aria-label={`Back to ${back.label}`}>
+              <Link
+                href={back.href}
+                onClick={(e) => {
+                  if (!viaHistory) return;
+                  e.preventDefault();
+                  router.back();
+                }}
+                className="text-primary flex h-11 min-w-11 items-center pr-3 text-base font-medium"
+                aria-label={`Back to ${back.label}`}
+              >
                 <ChevronLeft className="size-6" />
                 {back.label}
               </Link>
