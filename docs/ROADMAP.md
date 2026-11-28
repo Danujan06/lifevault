@@ -21,10 +21,10 @@ Ideas from the product review of 28/11/2026, and what was decided about each.
 ## Decided against
 
 - **A default for "Encrypted or readable in Drive".** Every upload keeps asking: the choice is made file by file.
+- **Reading dates from scans (OCR).** Decided 28/11/2026: dates stay typed by hand. On-device recognition is slow and weak on real receipts; an outside service would send documents out of LifeVault.
 - **Merging Memos and To-dos.** They're different things: memos are undated notes (websites to remember, things to study or buy some day); to-dos have dates.
 
 ## Held back (needs a decision)
 
-- **Reading dates from a scanned receipt or ID.** Needs text recognition: either a ~10 MB on-device library (slow on a phone) or sending the image to an outside AI/OCR service (your document leaves LifeVault). Pick one before building it.
 - **Offline pinned numbers.** Would store secret numbers on the phone, which LifeVault deliberately never does. Possible with a separate offline PIN and on-device encryption, but it weakens the "nothing on the device" rule. Decide whether it's worth it.
 - **Auto-crop for scans.** Edge detection needs a large image library; pages are saved as photographed for now.
