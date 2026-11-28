@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   let res: NextResponse;
   if (result.ok) {
     res = NextResponse.redirect(new URL(safeNext(saved?.next), req.url), 303);
-    await issueSession(res, result.email, secure);
+    await issueSession(res, result.email, secure, req.headers.get("user-agent"));
     await audit("login.success", ctx);
   } else {
     if (result.reason === "denied") await audit("login.denied", ctx, { detail: "account not allowed" });

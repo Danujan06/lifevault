@@ -16,7 +16,7 @@ import { QuickCapture } from "./quick-capture";
 
 const COLLAPSE_KEY = "lv.sidebar.collapsed";
 
-export function AppShell({ children, idleMinutes }: { children: React.ReactNode; idleMinutes: number }) {
+export function AppShell({ children, idleMinutes, awaySeconds }: { children: React.ReactNode; idleMinutes: number; awaySeconds: number }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -51,7 +51,7 @@ export function AppShell({ children, idleMinutes }: { children: React.ReactNode;
 
   return (
     <div className="flex min-h-dvh">
-      <IdleLock idleMinutes={idleMinutes} />
+      <IdleLock idleMinutes={idleMinutes} awaySeconds={awaySeconds} />
 
       {/* Desktop sidebar */}
       <aside

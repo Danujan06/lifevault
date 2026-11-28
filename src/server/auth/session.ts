@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
 import { env } from "@/server/env";
 import { ApiError } from "@/server/http";
+import { lockProfileFor } from "@/server/lock-settings";
 import { getSetting } from "@/server/settings";
 import { cookieName, cookieOptions, readCookie, allCookieNames } from "./cookies";
 import { randomToken, signSession, signUnlock, verifySession, verifyUnlock, type SessionClaims } from "./tokens";
@@ -54,22 +55,20 @@ export async function requirePage(opts: { unlocked?: boolean; next?: string } = 
   return state as AuthState & { session: SessionClaims };
 }
 
-export async function issueSession(res: NextResponse, email: string, secure: boolean): Promise<string> {
+export async function issueSession(res: NextResponse, email: string, secure: boolean, userAgent: string | null): Promise<string> {
   const e = env();
   const sid = randomToken(16);
   const epoch = (await getSetting("session_epoch")) ?? "0";
   res.cookies.set(cookieName("session", secure), await signSession(e.LV_SESSION_SECRET, { email, sid, epoch }), cookieOptions("session", secure));
-  await setUnlocked(res, sid, secure);
+  await setUnlocked(res, sid, secure, userAgent);
   return sid;
 }
 
-export async function setUnlocked(res: NextResponse, sid: string, secure: boolean): Promise<void> {
+/** The unlock cookie lives as long as this device's auto-lock time (Settings → Auto-lock). */
+export async function setUnlocked(res: NextResponse, sid: string, secure: boolean, userAgent: string | null): Promise<void> {
   const e = env();
-  res.cookies.set(
-    cookieName("unlock", secure),
-    await signUnlock(e.LV_SESSION_SECRET, sid, e.LV_PIN_IDLE_MINUTES),
-    cookieOptions("unlock", secure, e.LV_PIN_IDLE_MINUTES),
-  );
+  const { idleMinutes } = await lockProfileFor(userAgent);
+  res.cookies.set(cookieName("unlock", secure), await signUnlock(e.LV_SESSION_SECRET, sid, idleMinutes), cookieOptions("unlock", secure, idleMinutes));
 }
 
 export function clearUnlock(res: NextResponse): void {

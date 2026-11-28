@@ -34,7 +34,7 @@ export async function proxy(req: NextRequest) {
   const isPublic = isApi ? PUBLIC_API.some((p) => pathname.startsWith(p)) : PUBLIC_PAGES.has(pathname);
   const secret = process.env.LV_SESSION_SECRET;
 
-  let unlockRefresh: { sid: string } | null = null;
+  let unlockRefresh: { sid: string; idle: number | null } | null = null;
   if (!isPublic) {
     if (!secret) return deny(500, "INTERNAL", "Server is not configured");
     const session = await verifySession(secret, readCookie(req.cookies, "session"));
@@ -53,7 +53,7 @@ export async function proxy(req: NextRequest) {
       return withSecurityHeaders(NextResponse.redirect(url, 303), nonce, secureReq);
     }
     if (unlock && Date.now() / 1000 - unlock.iat > UNLOCK_REFRESH_AFTER_SECONDS) {
-      unlockRefresh = { sid: session.sid };
+      unlockRefresh = { sid: session.sid, idle: unlock.idle };
     }
   }
 
@@ -63,7 +63,7 @@ export async function proxy(req: NextRequest) {
 
   // Only slide the unlock window on real activity, not on the lock call itself.
   if (unlockRefresh && secret && pathname !== "/api/lock") {
-    const idle = Number(process.env.LV_PIN_IDLE_MINUTES ?? "5") || 5;
+    const idle = unlockRefresh.idle ?? (Number(process.env.LV_PIN_IDLE_MINUTES ?? "5") || 5);
     res.cookies.set(cookieName("unlock", secureReq), await signUnlock(secret, unlockRefresh.sid, idle), cookieOptions("unlock", secureReq, idle));
   }
   withSecurityHeaders(res, nonce, secureReq);

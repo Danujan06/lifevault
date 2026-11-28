@@ -11,7 +11,8 @@ export type SettingKey =
   | "minimal_notifications"
   | "ics_token_hash"
   | "ics_created_at"
-  | "passkeys";
+  | "passkeys"
+  | "lock_settings";
 
 export async function getSetting(key: SettingKey): Promise<string | null> {
   const store = await getStore();

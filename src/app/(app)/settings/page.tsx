@@ -17,7 +17,6 @@ export default async function SettingsPage() {
       <SettingsClient
         email={session.email}
         storeKind={store.kind}
-        idleMinutes={e.LV_PIN_IDLE_MINUTES}
         timezone={e.LV_TIMEZONE}
         currency={e.LV_CURRENCY}
       />

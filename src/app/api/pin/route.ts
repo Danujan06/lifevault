@@ -26,6 +26,6 @@ export const PUT = route(async (req: NextRequest) => {
   await setPin(pin);
   await audit(state.pinSet ? "pin.changed" : "pin.set", auditContextFrom(req));
   const res = NextResponse.json({ ok: true });
-  await setUnlocked(res, state.session.sid, isSecureUrl(req.nextUrl));
+  await setUnlocked(res, state.session.sid, isSecureUrl(req.nextUrl), req.headers.get("user-agent"));
   return res;
 });

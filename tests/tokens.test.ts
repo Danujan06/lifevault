@@ -89,3 +89,11 @@ describe("cookies", () => {
     expect(readCookie({ get: () => undefined }, "unlock")).toBeUndefined();
   });
 });
+
+describe("unlock token carries the device's auto-lock time", () => {
+  it("round-trips the idle minutes so the proxy can slide it forward unchanged", async () => {
+    const t = await signUnlock(SECRET, "s1", 15);
+    expect(await verifyUnlock(SECRET, t, "s1")).toMatchObject({ sid: "s1", idle: 15 });
+    expect(await verifyUnlock(SECRET, t, "s2")).toBeNull();
+  });
+});

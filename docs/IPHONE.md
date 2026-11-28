@@ -11,7 +11,7 @@ LifeVault is a web app (PWA). On iPhone it runs in Safari or, better, as a Home 
 
 ## What to expect
 
-- **Locking:** the app locks after 5 minutes without use, and when you come back to it after more than 30 seconds in the app switcher or background. Unlock with your PIN. Five wrong PINs sign you out completely.
+- **Locking:** by default the app locks after 5 minutes without use, and when you come back to it after more than 30 seconds in the app switcher or background. Change both in Settings → **Auto-lock** (phones and computers are set separately). Unlock with your PIN or Face ID. Five wrong PINs sign you out completely.
 - **Face ID:** Settings → **Unlock with Face ID** → enter your PIN → **Use Face ID now**. After that the lock screen asks for Face ID; the PIN still works if Face ID fails. Remove a phone in the same card.
 - **Offline:** nothing is stored on the phone. Without a connection you'll see an "You're offline" screen.
 - **Copying numbers (Phase 2):** copied values stay on the clipboard until you copy something else; iOS doesn't let web apps clear it later.

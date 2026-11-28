@@ -15,9 +15,11 @@ Open the app and choose **Sign in with Google**. Only the one Google account the
 The first time, you choose a **4–6 digit PIN**. After that, the app asks for it whenever it locks.
 
 The app locks:
-- after **5 minutes** without activity,
-- when you come back after being away for **30 seconds** or more (another app, another tab, a locked phone),
+- after **5 minutes** without activity (by default),
+- when you come back after being away for **30 seconds** or more (another app, another tab, a locked phone; by default),
 - straight away when you tap **Lock now** (bottom of the sidebar, or in Settings).
+
+Change both times in **Settings → Auto-lock**, separately for your phone and your computer ("Never" means only the idle time applies). On a phone you can also turn on **Face ID** in Settings and unlock with that instead of the PIN.
 
 While it's locked, nothing can be read, not even by a page that is still open.
 
@@ -34,7 +36,7 @@ The PIN box only accepts digits, so letters and symbols are ignored as you type.
 - **＋** opens Quick capture (Document, Payment, Purchase, Memo, To-do). On forms, **Take photo** opens the camera directly.
 - On long forms, **Save** and **Cancel** stay pinned above the bottom bar.
 - In the Calendar, days with items show coloured dots. Tap a day to see its list underneath.
-- The app locks when you switch away for more than 30 seconds, which happens often on a phone. Keep your PIN handy.
+- By default the app locks when you switch away for more than 30 seconds, which happens often on a phone. Change it in Settings → Auto-lock, or turn on Face ID.
 
 ---
 

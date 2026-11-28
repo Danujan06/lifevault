@@ -3,8 +3,6 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-/** How long the app may sit in the background (iPhone app switcher, minimised window) before it locks. */
-export const BACKGROUND_GRACE_MS = 30_000;
 const PING_EVERY_MS = 60_000;
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"] as const;
 
@@ -18,10 +16,12 @@ export function lockNow(currentPath?: string) {
 /**
  * Client half of the PIN lock (the server enforces the same idle window via the unlock cookie):
  *  - locks after `idleMinutes` without input
- *  - locks when the app comes back after more than BACKGROUND_GRACE_MS in the background
+ *  - locks when the app comes back after more than `awaySeconds` in the background
+ *    (0 = as soon as it's left, -1 = never; only the idle time applies)
+ * Both come from Settings → Auto-lock, separately for phones and computers.
  *  - pings the server while active so the unlock cookie keeps sliding forward
  */
-export function IdleLock({ idleMinutes }: { idleMinutes: number }) {
+export function IdleLock({ idleMinutes, awaySeconds }: { idleMinutes: number; awaySeconds: number }) {
   const pathname = usePathname();
   const lastActivity = useRef(0);
   const lastPing = useRef(0);
@@ -46,13 +46,14 @@ export function IdleLock({ idleMinutes }: { idleMinutes: number }) {
       } else if (hiddenAt.current !== null) {
         const away = Date.now() - hiddenAt.current;
         hiddenAt.current = null;
-        if (away > BACKGROUND_GRACE_MS || Date.now() - lastActivity.current > idleMs) lockNow(pathRef.current);
+        const tooLongAway = awaySeconds >= 0 && away > awaySeconds * 1000;
+        if (tooLongAway || Date.now() - lastActivity.current > idleMs) lockNow(pathRef.current);
       }
     };
 
     // iOS may freeze the page instead of firing visibilitychange; pagehide/pageshow cover that case.
     const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) lockNow(pathRef.current);
+      if (e.persisted && awaySeconds >= 0) lockNow(pathRef.current);
     };
 
     const tick = window.setInterval(async () => {
@@ -78,7 +79,7 @@ export function IdleLock({ idleMinutes }: { idleMinutes: number }) {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pageshow", onPageShow);
     };
-  }, [idleMinutes]);
+  }, [idleMinutes, awaySeconds]);
 
   return null;
 }

@@ -50,10 +50,12 @@ export async function verifySession(secret: string, token: string | undefined): 
 export interface UnlockClaims {
   sid: string;
   iat: number;
+  /** The auto-lock time it was issued with, so sliding it forward keeps the device's setting. */
+  idle: number | null;
 }
 
 export async function signUnlock(secret: string, sid: string, idleMinutes: number): Promise<string> {
-  return new SignJWT({ typ: "unlock", sid })
+  return new SignJWT({ typ: "unlock", sid, idle: idleMinutes })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer(ISSUER)
     .setIssuedAt()
@@ -67,7 +69,8 @@ export async function verifyUnlock(secret: string, token: string | undefined, si
   try {
     const { payload } = await jwtVerify(token, deriveKey(secret, "unlock"), { issuer: ISSUER, algorithms: ["HS256"] });
     if (payload.typ !== "unlock" || payload.sid !== sid) return null;
-    return { sid, iat: payload.iat ?? 0 };
+    const idle = typeof payload.idle === "number" && payload.idle >= 1 && payload.idle <= 120 ? payload.idle : null;
+    return { sid, iat: payload.iat ?? 0, idle };
   } catch {
     return null;
   }

@@ -49,6 +49,7 @@ export type AuditAction =
   | "push.unsubscribe"
   | "push.test"
   | "notifications.settings"
+  | "settings.lock"
   | "ics.rotate"
   | "ics.revoke"
   | "cron.daily"

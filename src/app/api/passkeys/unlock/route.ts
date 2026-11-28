@@ -21,7 +21,7 @@ export const POST = route(async (req: NextRequest) => {
   }
   await audit("passkey.unlock", ctx);
   const res = NextResponse.json({ ok: true });
-  await setUnlocked(res, state.session.sid, isSecureUrl(req.nextUrl));
+  await setUnlocked(res, state.session.sid, isSecureUrl(req.nextUrl), req.headers.get("user-agent"));
   clearChallenge(res);
   return res;
 });

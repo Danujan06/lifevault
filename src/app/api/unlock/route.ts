@@ -19,7 +19,7 @@ export const POST = route(async (req: NextRequest) => {
   if (result.ok) {
     await audit("pin.unlock", ctx);
     const res = NextResponse.json({ ok: true });
-    await setUnlocked(res, state.session.sid, isSecureUrl(req.nextUrl));
+    await setUnlocked(res, state.session.sid, isSecureUrl(req.nextUrl), req.headers.get("user-agent"));
     return res;
   }
   if (result.lockedOut) {

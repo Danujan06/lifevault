@@ -1,11 +1,11 @@
 "use client";
 
-import { Laptop, Lock, LogOut, Moon, ScanFace, ShieldOff, Sun, Trash2 } from "lucide-react";
+import { Laptop, Lock, LogOut, Moon, ScanFace, ShieldOff, Smartphone, Sun, Timer, Trash2 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { RequiredMark } from "@/components/form-bits";
+import { RequiredMark, selectClass } from "@/components/form-bits";
 import { PinInput } from "@/components/pin-input";
 import { lockNow } from "@/components/shell/idle-lock";
 import { isIos, isStandalone } from "@/components/shell/install-hint";
@@ -22,19 +22,19 @@ import { NotificationsCard } from "@/features/notifications/notifications-card";
 interface Props {
   email: string;
   storeKind: "memory" | "sheets";
-  idleMinutes: number;
   timezone: string;
   currency: string;
 }
 
-export function SettingsClient({ email, storeKind, idleMinutes, timezone, currency }: Props) {
+export function SettingsClient({ email, storeKind, timezone, currency }: Props) {
   const pathname = usePathname();
   return (
     <div className="space-y-4">
       <NotificationsCard />
       <CalendarFeedCard />
       <AppearanceCard />
-      <PinCard idleMinutes={idleMinutes} />
+      <AutoLockCard />
+      <PinCard />
       <FaceIdCard />
       <Card>
         <CardHeader>
@@ -130,7 +130,7 @@ function AppearanceCard() {
   );
 }
 
-function PinCard({ idleMinutes }: { idleMinutes: number }) {
+function PinCard() {
   const [busy, setBusy] = useState(false);
   // Uncontrolled inputs (see unlock form): typing before hydration isn't lost.
   const [ready, setReady] = useState(false);
@@ -161,10 +161,7 @@ function PinCard({ idleMinutes }: { idleMinutes: number }) {
     <Card>
       <CardHeader>
         <CardTitle>PIN lock</CardTitle>
-        <CardDescription>
-          Locks after {idleMinutes} minutes without activity, or when you come back after 30 seconds away. Five wrong PINs sign
-          you out.
-        </CardDescription>
+        <CardDescription>Unlocks LifeVault when it locks (see Auto-lock). Five wrong PINs sign you out.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={save} method="post" className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -336,6 +333,108 @@ function FaceIdCard() {
               {busy ? "Waiting…" : "Continue"}
             </Button>
           </form>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+type LockProfile = { idleMinutes: number; awaySeconds: number };
+type LockSettings = { phone: LockProfile; computer: LockProfile };
+
+const IDLE_OPTIONS = [1, 2, 5, 10, 15, 30, 60].map((m) => ({ value: m, label: m === 60 ? "1 hour" : `${m} minute${m === 1 ? "" : "s"}` }));
+const AWAY_OPTIONS = [
+  { value: 0, label: "As soon as I leave" },
+  { value: 30, label: "After 30 seconds" },
+  { value: 60, label: "After 1 minute" },
+  { value: 300, label: "After 5 minutes" },
+  { value: 900, label: "After 15 minutes" },
+  { value: -1, label: "Never (idle time only)" },
+];
+
+/** Auto-lock times, set separately for phones and computers. */
+function AutoLockCard() {
+  const [data, setData] = useState<{ settings: LockSettings; thisDevice: keyof LockSettings } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api<{ settings: LockSettings; thisDevice: keyof LockSettings }>("/api/settings/lock").then(setData).catch(() => {});
+  }, []);
+
+  async function change(kind: keyof LockSettings, field: keyof LockProfile, value: number) {
+    if (!data) return;
+    const settings = { ...data.settings, [kind]: { ...data.settings[kind], [field]: value } };
+    const before = data;
+    setData({ ...data, settings });
+    setSaving(true);
+    try {
+      setData(await api<{ settings: LockSettings; thisDevice: keyof LockSettings }>("/api/settings/lock", { method: "PUT", body: settings }));
+      toast.success(kind === data.thisDevice ? "Saved. Applies on this device now." : `Saved. Applies on your ${kind} next time it unlocks.`);
+    } catch (err) {
+      setData(before);
+      toast.error(err instanceof ApiRequestError ? err.message : "Couldn't save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card data-testid="autolock-card">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Timer className="text-primary size-5" />
+          Auto-lock
+        </CardTitle>
+        <CardDescription>When LifeVault locks itself and asks for your PIN or Face ID. Phones and computers are set separately.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {!data ? (
+          <p className="text-muted-foreground text-sm">Loading…</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            {(["phone", "computer"] as const).map((kind) => {
+              const Icon = kind === "phone" ? Smartphone : Laptop;
+              return (
+                <fieldset key={kind} className="space-y-3" disabled={saving}>
+                  <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
+                    <Icon className="size-4" />
+                    {kind === "phone" ? "Phone & tablet" : "Computer"}
+                    {data.thisDevice === kind && <span className="text-primary text-xs">This device</span>}
+                  </legend>
+                  <div className="space-y-1">
+                    <Label htmlFor={`${kind}-idle`}>Lock when I haven&apos;t touched it for</Label>
+                    <select
+                      id={`${kind}-idle`}
+                      className={selectClass}
+                      value={data.settings[kind].idleMinutes}
+                      onChange={(e) => change(kind, "idleMinutes", Number(e.target.value))}
+                    >
+                      {IDLE_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor={`${kind}-away`}>Lock when I switch away from the app</Label>
+                    <select
+                      id={`${kind}-away`}
+                      className={selectClass}
+                      value={data.settings[kind].awaySeconds}
+                      onChange={(e) => change(kind, "awaySeconds", Number(e.target.value))}
+                    >
+                      {AWAY_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </fieldset>
+              );
+            })}
+          </div>
         )}
       </CardContent>
     </Card>

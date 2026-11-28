@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   if (!devLoginAllowed()) return new NextResponse("Not found", { status: 404 });
   const email = env().LV_ALLOWED_EMAIL ?? "dev@lifevault.local";
   const res = NextResponse.redirect(new URL("/", req.url), 303);
-  await issueSession(res, email, isSecureUrl(req.nextUrl));
+  await issueSession(res, email, isSecureUrl(req.nextUrl), req.headers.get("user-agent"));
   await audit("login.dev", auditContextFrom(req));
   return res;
 }
