@@ -17,7 +17,7 @@ import { CURRENCIES } from "@/lib/payment-meta";
 import { cn } from "@/lib/utils";
 import { warrantyExpiry } from "@/lib/warranty";
 import { errorMessage, withConfirmation } from "@/features/vault/api";
-import { DropZone, FilePickers, useUploader } from "@/features/vault/attachments";
+import { DropZone, FilePickers, usePendingLinks, useUploader } from "@/features/vault/attachments";
 import { useWarningConfirm } from "@/features/vault/dialogs";
 import { purchaseKeys, type InvoiceDTO } from "./api";
 
@@ -38,6 +38,7 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
   const { confirm, element: confirmDialog } = useWarningConfirm();
   const { upload, dialog: storageDialog } = useUploader(null, "invoice");
   const [files, setFiles] = useState<File[]>([]);
+  const pendingLinks = usePendingLinks("invoice");
   const [rows, setRows] = useState<Row[]>(
     invoice?.items.length ? invoice.items.map((it, i) => ({ key: i, id: it.id, months: it.warrantyMonths ? String(it.warrantyMonths) : "" })) : [{ key: 0, months: "" }],
   );
@@ -127,6 +128,7 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
       );
       if (!res) return;
       if (files.length) await upload(files, res.invoice.id);
+        if (pendingLinks.links.length) await pendingLinks.saveAll(res.invoice.id, confirm);
       await Promise.all([qc.invalidateQueries({ queryKey: purchaseKeys.all }), qc.invalidateQueries({ queryKey: ["payments"] })]);
       toast.success(invoice ? "Changes saved" : "Purchase saved");
       router.push(`/purchases/${res.invoice.id}`);
@@ -167,7 +169,8 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
                   ))}
                 </ul>
               )}
-              <FilePickers onFiles={(fs) => setFiles((cur) => [...cur, ...fs])} />
+              {pendingLinks.chips}
+              <FilePickers onFiles={(fs) => setFiles((cur) => [...cur, ...fs])} onLink={pendingLinks.add} />
             </DropZone>
           </CardContent>
         </Card>
@@ -340,6 +343,7 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
       </div>
       {confirmDialog}
       {storageDialog}
+      {pendingLinks.dialog}
     </form>
   );
 }

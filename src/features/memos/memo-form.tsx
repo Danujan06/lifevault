@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiRequestError } from "@/lib/api";
 import { errorMessage, withConfirmation } from "@/features/vault/api";
-import { DropZone, FilePickers, useUploader } from "@/features/vault/attachments";
+import { DropZone, FilePickers, usePendingLinks, useUploader } from "@/features/vault/attachments";
 import { useWarningConfirm } from "@/features/vault/dialogs";
 import { memoKeys, type MemoDTO } from "./api";
 
@@ -25,6 +25,7 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
   const { confirm, element: confirmDialog } = useWarningConfirm();
   const { upload, dialog: storageDialog } = useUploader(null, "memo");
   const [files, setFiles] = useState<File[]>([]);
+  const pendingLinks = usePendingLinks("memo");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,6 +70,7 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
       );
       if (!res) return;
       if (files.length) await upload(files, res.memo.id);
+        if (pendingLinks.links.length) await pendingLinks.saveAll(res.memo.id, confirm);
       await Promise.all([qc.invalidateQueries({ queryKey: memoKeys.all }), qc.invalidateQueries({ queryKey: ["payments"] })]);
       toast.success(memo ? "Changes saved" : "Memo saved");
       router.push(`/memos/${res.memo.id}`);
@@ -162,7 +164,8 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
                   ))}
                 </ul>
               )}
-              <FilePickers onFiles={(fs) => setFiles((cur) => [...cur, ...fs])} />
+              {pendingLinks.chips}
+              <FilePickers onFiles={(fs) => setFiles((cur) => [...cur, ...fs])} onLink={pendingLinks.add} />
             </DropZone>
           </CardContent>
         </Card>
@@ -183,6 +186,7 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
       </div>
       {confirmDialog}
       {storageDialog}
+      {pendingLinks.dialog}
     </form>
   );
 }

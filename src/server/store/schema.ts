@@ -5,7 +5,7 @@ import { BASE_COLUMNS } from "./types";
  * Columns are matched by name, so reordering them by hand in the sheet is safe.
  * New phases add tables/columns here; ensureSchema() adds whatever is missing.
  */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 const TABLE_COLUMNS = {
   _meta: ["key", "value"],
@@ -36,6 +36,7 @@ const TABLE_COLUMNS = {
     "file_key", // encrypted per-file data key
     "sha256", // of the stored blob
     "encrypted", // v6: "false" = stored as a normal, readable file in Drive; blank/"true" = encrypted
+    "url", // v7: for kind LINK, the saved web address (no file is stored)
   ],
   // v3: Payments and the reminder timeline
   obligations: [

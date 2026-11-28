@@ -81,3 +81,10 @@ export async function withConfirmation<T>(
 export function errorMessage(err: unknown): string {
   return err instanceof ApiRequestError || err instanceof Error ? err.message : "Something went wrong";
 }
+
+export type AttachmentOwner = "vault_record" | "payment" | "invoice" | "purchase_item" | "memo";
+
+/** Saves a web link next to an owner's files. */
+export function addLink(ownerType: AttachmentOwner, ownerId: string, url: string, title: string, acknowledgeWarnings = false) {
+  return api<{ attachment: AttachmentDTO }>("/api/attachments/link", { method: "POST", body: { ownerType, ownerId, url, title, acknowledgeWarnings } }).then((r) => r.attachment);
+}

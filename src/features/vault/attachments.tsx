@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Camera, Eye, FileText, Loader2, Lock, Paperclip, Trash2, Upload } from "lucide-react";
+import { Camera, ExternalLink, Eye, FileText, Link2, Loader2, Lock, Paperclip, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -14,18 +14,35 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { FieldError } from "@/components/form-bits";
+import { linkHost, normaliseLink } from "@/lib/link";
 import { api } from "@/lib/api";
 import { formatIsoDate } from "@/lib/format";
 import { prepareUpload, UploadPrepError } from "@/lib/image";
 import { cn } from "@/lib/utils";
-import { errorMessage, uploadAttachment, vaultKeys, type AttachmentDTO } from "./api";
+import { addLink, errorMessage, uploadAttachment, vaultKeys, withConfirmation, type AttachmentDTO } from "./api";
+import { useWarningConfirm } from "./dialogs";
 
 function sizeText(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 /** Hidden file inputs + buttons. "Take photo" opens the camera directly on iPhone. */
-export function FilePickers({ onFiles, disabled, compact }: { onFiles: (files: File[]) => void; disabled?: boolean; compact?: boolean }) {
+export function FilePickers({
+  onFiles,
+  onLink,
+  disabled,
+  compact,
+}: {
+  onFiles: (files: File[]) => void;
+  /** Shows an "Add link" button too. */
+  onLink?: () => void;
+  disabled?: boolean;
+  compact?: boolean;
+}) {
   const pick = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const handle = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -45,6 +62,12 @@ export function FilePickers({ onFiles, disabled, compact }: { onFiles: (files: F
         <Paperclip />
         Choose file
       </Button>
+      {onLink && (
+        <Button type="button" variant="outline" size={compact ? "sm" : "default"} disabled={disabled} onClick={onLink}>
+          <Link2 />
+          Add link
+        </Button>
+      )}
     </div>
   );
 }
@@ -191,13 +214,28 @@ export function AttachmentGrid({
 }) {
   const qc = useQueryClient();
   const { upload, pending, dialog } = useUploader(ownerId, ownerType);
+  const { ask: askLink, element: linkDialog } = useLinkDialog();
+  const { confirm, element: confirmDialog } = useWarningConfirm();
+
+  async function saveLink() {
+    const l = await askLink();
+    if (!l) return;
+    try {
+      const res = await withConfirmation((ack) => addLink(ownerType, ownerId, l.url, l.title, ack), confirm);
+      if (!res) return;
+      await refreshAll(qc);
+      toast.success("Link saved");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
 
   async function remove(a: AttachmentDTO) {
-    if (!confirm(`Delete "${a.filename}"? It goes to your Drive trash for 30 days.`)) return;
+    if (!window.confirm(a.kind === "LINK" ? `Remove the link "${a.filename}"?` : `Delete "${a.filename}"? It goes to your Drive trash for 30 days.`)) return;
     try {
       await api(`/api/attachments/${a.id}`, { method: "DELETE" });
       await refreshAll(qc);
-      toast.success("File deleted");
+      toast.success(a.kind === "LINK" ? "Link removed" : "File deleted");
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -207,40 +245,56 @@ export function AttachmentGrid({
     <DropZone onFiles={upload} className="space-y-3">
       {attachments.length === 0 && pending.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          {emptyText ?? "No files yet."} <span className="hidden md:inline">Drop a photo or PDF here, or </span>
-          <span className="md:hidden">Take a photo or </span>choose a file.
+          {emptyText ?? "No files yet."} <span className="hidden md:inline">Drop a photo or PDF here, </span>
+          <span className="md:hidden">Take a photo, </span>choose a file or add a link.
         </p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {attachments.map((a) => (
             <li key={a.id} className="group bg-card relative overflow-hidden rounded-xl border" data-testid="attachment">
-              <a href={`/api/attachments/${a.id}`} target="_blank" rel="noopener" className="block">
-                {a.contentType.startsWith("image/") ? (
-                  // Authenticated, decrypted on request; next/image can't optimise private files.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`/api/attachments/${a.id}?thumb=1`} alt={a.filename} loading="lazy" className="bg-muted aspect-[4/3] w-full object-cover" />
-                ) : (
-                  <div className="bg-muted text-muted-foreground flex aspect-[4/3] items-center justify-center">
-                    <FileText className="size-10" />
+              {a.kind === "LINK" ? (
+                <a href={a.url} target="_blank" rel="noopener noreferrer" className="block" data-testid="link-tile">
+                  <div className="bg-primary/5 text-primary flex aspect-[4/3] flex-col items-center justify-center gap-1">
+                    <Link2 className="size-10" />
+                    <span className="text-muted-foreground max-w-[90%] truncate text-xs">{linkHost(a.url)}</span>
                   </div>
-                )}
-                <div className="p-2">
-                  <p className="truncate text-sm font-medium">{a.filename}</p>
-                  <p className="text-muted-foreground flex items-center gap-1 text-xs">
-                    {a.encrypted ? <Lock className="size-3 shrink-0" aria-label="Encrypted" /> : <Eye className="size-3 shrink-0" aria-label="Readable in Drive" />}
-                    <span className="truncate">
-                      {a.encrypted ? "Encrypted" : "Readable"} · {sizeText(a.sizeBytes)} · {formatIsoDate(a.createdAt.slice(0, 10))}
-                    </span>
-                  </p>
-                </div>
-              </a>
+                  <div className="p-2">
+                    <p className="truncate text-sm font-medium">{a.filename}</p>
+                    <p className="text-muted-foreground flex items-center gap-1 text-xs">
+                      <ExternalLink className="size-3 shrink-0" />
+                      <span className="truncate">Link · opens in a new tab</span>
+                    </p>
+                  </div>
+                </a>
+              ) : (
+                <a href={`/api/attachments/${a.id}`} target="_blank" rel="noopener" className="block">
+                  {a.contentType.startsWith("image/") ? (
+                    // Authenticated, decrypted on request; next/image can't optimise private files.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={`/api/attachments/${a.id}?thumb=1`} alt={a.filename} loading="lazy" className="bg-muted aspect-[4/3] w-full object-cover" />
+                  ) : (
+                    <div className="bg-muted text-muted-foreground flex aspect-[4/3] items-center justify-center">
+                      <FileText className="size-10" />
+                    </div>
+                  )}
+                  <div className="p-2">
+                    <p className="truncate text-sm font-medium">{a.filename}</p>
+                    <p className="text-muted-foreground flex items-center gap-1 text-xs">
+                      {a.encrypted ? <Lock className="size-3 shrink-0" aria-label="Encrypted" /> : <Eye className="size-3 shrink-0" aria-label="Readable in Drive" />}
+                      <span className="truncate">
+                        {a.encrypted ? "Encrypted" : "Readable"} · {sizeText(a.sizeBytes)} · {formatIsoDate(a.createdAt.slice(0, 10))}
+                      </span>
+                    </p>
+                  </div>
+                </a>
+              )}
               <Button
                 type="button"
                 variant="secondary"
                 size="icon"
                 className="absolute top-2 right-2 size-9 opacity-90 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
                 onClick={() => remove(a)}
-                aria-label={`Delete ${a.filename}`}
+                aria-label={a.kind === "LINK" ? `Remove link ${a.filename}` : `Delete ${a.filename}`}
               >
                 <Trash2 />
               </Button>
@@ -254,8 +308,124 @@ export function AttachmentGrid({
           ))}
         </ul>
       )}
-      <FilePickers onFiles={upload} disabled={pending.length > 0} compact />
+      <FilePickers onFiles={upload} onLink={saveLink} disabled={pending.length > 0} compact />
       {dialog}
+      {linkDialog}
+      {confirmDialog}
     </DropZone>
   );
+}
+
+export interface LinkDraft {
+  url: string;
+  title: string;
+}
+
+/** Promise-based "Add link" dialog: web address (required, http/https only) and an optional name. */
+export function useLinkDialog() {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const resolver = useRef<((v: LinkDraft | null) => void) | null>(null);
+  const ask = useCallback(
+    () =>
+      new Promise<LinkDraft | null>((resolve) => {
+        resolver.current = resolve;
+        setError(null);
+        setOpen(true);
+      }),
+    [],
+  );
+  const close = (v: LinkDraft | null) => {
+    resolver.current?.(v);
+    resolver.current = null;
+    setOpen(false);
+  };
+  const element = (
+    <Dialog open={open} onOpenChange={(o) => !o && close(null)}>
+      <DialogContent>
+        <form
+          noValidate
+          className="space-y-4"
+          data-testid="link-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            e.stopPropagation(); // don't submit an outer form (the record/invoice form)
+            const f = new FormData(e.currentTarget);
+            const url = normaliseLink(String(f.get("url") ?? ""));
+            if (!url) return setError("Enter a web address, like https://example.com/page");
+            close({ url, title: String(f.get("title") ?? "").trim() });
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Add a link</DialogTitle>
+            <DialogDescription>Saved with the files. Tapping it opens the page in a new tab.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1">
+            <Label htmlFor="link-url">Web address</Label>
+            <Input
+              id="link-url"
+              name="url"
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              autoCapitalize="none"
+              placeholder="https://"
+              autoFocus
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "link-url-error" : undefined}
+              className="h-11 md:h-9"
+            />
+            <FieldError id="link-url-error" message={error ?? undefined} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="link-title">Name (optional)</Label>
+            <Input id="link-title" name="title" maxLength={120} placeholder="e.g. Policy on the insurer's site" className="h-11 md:h-9" />
+          </div>
+          <DialogFooter>
+            <Button type="submit" className="h-11">
+              Save link
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+  return { ask, element };
+}
+
+/**
+ * Links picked in a create form before the record exists: listed as chips, saved after the
+ * record is created (saveAll).
+ */
+export function usePendingLinks(ownerType: OwnerType) {
+  const [links, setLinks] = useState<LinkDraft[]>([]);
+  const { ask, element: dialog } = useLinkDialog();
+  async function add() {
+    const l = await ask();
+    if (l) setLinks((cur) => [...cur, l]);
+  }
+  async function saveAll(ownerId: string, confirm: (warnings: string[]) => Promise<boolean>) {
+    for (const l of links) {
+      try {
+        await withConfirmation((ack) => addLink(ownerType, ownerId, l.url, l.title, ack), confirm);
+      } catch (err) {
+        toast.error(`${l.title || linkHost(l.url)}: ${errorMessage(err)}`);
+      }
+    }
+  }
+  const chips =
+    links.length > 0 ? (
+      <ul className="flex flex-wrap gap-2" data-testid="pending-links">
+        {links.map((l, i) => (
+          <li key={`${l.url}-${i}`} className="bg-muted flex max-w-full items-center gap-2 rounded-lg py-1 pr-1 pl-3 text-sm">
+            <Link2 className="size-4 shrink-0" />
+            <span className="truncate">{l.title || linkHost(l.url)}</span>
+            <button type="button" className="hover:bg-background rounded p-1" aria-label={`Remove link ${l.title || linkHost(l.url)}`} onClick={() => setLinks((cur) => cur.filter((_, j) => j !== i))}>
+              <X className="size-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    ) : null;
+  return { links, add, saveAll, chips, dialog };
 }

@@ -4,14 +4,13 @@ import { audit, auditContextFrom } from "@/server/audit";
 import { requireApi } from "@/server/auth/session";
 import { ApiError, route } from "@/server/http";
 import { vault } from "@/server/vault";
-import { ATTACHMENT_KINDS, MAX_UPLOAD_BYTES } from "@/server/vault/model";
+import { FILE_KINDS, MAX_UPLOAD_BYTES, OWNER_TYPES } from "@/server/vault/model";
 
-const OWNER_TYPES = ["vault_record", "payment", "invoice", "purchase_item", "memo"] as const;
 
 const meta = z.object({
   ownerType: z.enum(OWNER_TYPES),
   ownerId: z.string().uuid(),
-  kind: z.enum(ATTACHMENT_KINDS).default("DOCUMENT"),
+  kind: z.enum(FILE_KINDS).default("DOCUMENT"),
   /** The user's choice on upload; anything but an explicit "false" is encrypted. */
   encrypt: z.enum(["true", "false"]).default("true"),
 });

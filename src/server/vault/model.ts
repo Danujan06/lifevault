@@ -3,8 +3,13 @@ import { CATEGORIES, type Category } from "@/lib/vault-meta";
 
 export { CATEGORIES, type Category };
 
-export const ATTACHMENT_KINDS = ["DOCUMENT", "RECEIPT", "WARRANTY_CARD", "PROOF", "PHOTO"] as const;
+export const ATTACHMENT_KINDS = ["DOCUMENT", "RECEIPT", "WARRANTY_CARD", "PROOF", "PHOTO", "LINK"] as const;
+/** Kinds an uploaded file can have (LINK is only created by the link route). */
+export const FILE_KINDS = ["DOCUMENT", "RECEIPT", "WARRANTY_CARD", "PROOF", "PHOTO"] as const;
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
+
+/** Things files and links can be attached to (an allow-list). */
+export const OWNER_TYPES = ["vault_record", "payment", "invoice", "purchase_item", "memo"] as const;
 
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
@@ -104,6 +109,8 @@ export interface AttachmentDTO {
   filename: string;
   /** false = stored as a normal file in Drive (readable there); true = encrypted blob. */
   encrypted: boolean;
+  /** For kind LINK: the saved web address ("" for files). */
+  url: string;
   contentType: string;
   sizeBytes: number;
   createdAt: string;

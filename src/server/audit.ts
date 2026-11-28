@@ -24,6 +24,7 @@ export type AuditAction =
   | "attachment.upload"
   | "attachment.view"
   | "attachment.delete"
+  | "attachment.link"
   | "obligation.create"
   | "obligation.update"
   | "obligation.delete"

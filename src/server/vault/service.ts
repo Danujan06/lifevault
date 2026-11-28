@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { findCardNumbers, forbiddenLabel, riskyLabel } from "@/lib/card-guard";
+import { linkHost, normaliseLink } from "@/lib/link";
 import { cellAad, decryptString, encryptString, isEncrypted, type Keyring } from "@/server/crypto/aead";
 import { decryptFile, encryptFile, newFileKey } from "@/server/crypto/file-crypto";
 import type { BlobStore } from "@/server/files/blob-store";
@@ -66,7 +67,7 @@ export async function removeOwnedAttachments(store: Store, blobs: BlobStore, own
   const mine = (rows ?? (await store.list(A))).filter((a) => !a.deleted_at && a.owner_type === ownerType && ids.has(a.owner_id));
   for (const a of mine) {
     await store.softDelete(A, a.id);
-    await blobs.remove(a.blob_id).catch(() => undefined);
+    if (a.blob_id) await blobs.remove(a.blob_id).catch(() => undefined);
   }
   return mine.map((a) => a.id);
 }
@@ -127,7 +128,8 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
       id: r.id,
       kind: (ATTACHMENT_KINDS as readonly string[]).includes(r.kind) ? (r.kind as AttachmentKind) : "DOCUMENT",
       filename,
-      encrypted: r.encrypted !== "false",
+      encrypted: r.kind === "LINK" ? false : r.encrypted !== "false",
+      url: r.kind === "LINK" ? r.url : "",
       contentType: r.content_type,
       sizeBytes: Number(r.size_bytes) || 0,
       createdAt: r.created_at,
@@ -344,6 +346,35 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
       }
     },
 
+    /** Saves a web link alongside an owner's files. Nothing is fetched from the address. */
+    async addLink(args: { ownerType: string; ownerId: string; url: string; title: string; acknowledgeWarnings?: boolean }): Promise<AttachmentDTO> {
+      const ownerTable = OWNER_TABLES[args.ownerType];
+      if (!ownerTable) throw new ValidationError("Unsupported attachment owner");
+      const owner = await store.get(ownerTable, args.ownerId);
+      if (!owner || owner.deleted_at) throw new NotFoundError(ownerTable, args.ownerId);
+      const url = normaliseLink(args.url);
+      if (!url) throw new ValidationError("Enter a web address starting with https:// (or http://)");
+      const title = args.title.trim().slice(0, 120);
+      const warnings = [title, url].flatMap((t) => findCardNumbers(t).map((c) => `Looks like a full card number (${c}). Store only the last 4 digits.`));
+      if (warnings.length && !args.acknowledgeWarnings) throw new NeedsConfirmationError(warnings);
+      const [row] = await store.insert(A, [
+        {
+          owner_type: args.ownerType,
+          owner_id: args.ownerId,
+          kind: "LINK",
+          filename: title || linkHost(url),
+          content_type: "text/uri-list",
+          size_bytes: "0",
+          blob_id: "",
+          file_key: "",
+          sha256: "",
+          encrypted: "false",
+          url,
+        },
+      ]);
+      return toAttachmentDTO(row);
+    },
+
     async listAttachments(ownerType: string, ownerIds: string[]): Promise<AttachmentDTO[]> {
       const ids = new Set(ownerIds);
       return (await store.list(A)).filter((a) => a.owner_type === ownerType && ids.has(a.owner_id)).map(toAttachmentDTO);
@@ -360,6 +391,7 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
     async getAttachment(id: string): Promise<{ meta: AttachmentDTO; bytes: Buffer }> {
       const row = await store.get(A, id);
       if (!row || row.deleted_at) throw new NotFoundError(A, id);
+      if (row.kind === "LINK") throw new ValidationError("This is a link, not a file");
       const blob = await blobs.get(row.blob_id);
       if (row.sha256 && createHash("sha256").update(blob).digest("hex") !== row.sha256) {
         throw new Error("Stored file failed its integrity check");
@@ -377,7 +409,7 @@ export function createVaultService({ store, blobs, ring }: VaultDeps) {
       const row = await store.get(A, id);
       if (!row || row.deleted_at) throw new NotFoundError(A, id);
       await store.softDelete(A, id);
-      await blobs.remove(row.blob_id).catch(() => undefined);
+      if (row.blob_id) await blobs.remove(row.blob_id).catch(() => undefined);
     },
   };
 }
