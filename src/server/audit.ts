@@ -50,6 +50,7 @@ export type AuditAction =
   | "push.test"
   | "notifications.settings"
   | "settings.lock"
+  | "data.export"
   | "ics.rotate"
   | "ics.revoke"
   | "cron.daily"

@@ -18,6 +18,7 @@ import { formatIsoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CalendarFeedCard } from "@/features/notifications/calendar-feed-card";
 import { NotificationsCard } from "@/features/notifications/notifications-card";
+import { ExportCard } from "@/features/export/export-card";
 
 interface Props {
   email: string;
@@ -69,6 +70,7 @@ export function SettingsClient({ email, storeKind, timezone, currency }: Props) 
           </Button>
         </CardContent>
       </Card>
+      <ExportCard />
       <InstallCard />
       <details className="group" data-testid="advanced-settings">
         <summary className="text-muted-foreground hover:text-foreground flex h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium">
