@@ -66,8 +66,17 @@ export async function proxy(req: NextRequest) {
     const idle = Number(process.env.LV_PIN_IDLE_MINUTES ?? "5") || 5;
     res.cookies.set(cookieName("unlock", secureReq), await signUnlock(secret, unlockRefresh.sid, idle), cookieOptions("unlock", secureReq, idle));
   }
-  return withSecurityHeaders(res, nonce, secureReq);
+  withSecurityHeaders(res, nonce, secureReq);
+  // A saved PDF is shown inside the app's own viewer (an iframe on our origin). The file route
+  // sets its own locked-down CSP; here only same-origin framing is allowed instead of none.
+  if (ATTACHMENT_FILE.test(pathname) && req.method === "GET") {
+    res.headers.delete("Content-Security-Policy");
+    res.headers.set("X-Frame-Options", "SAMEORIGIN");
+  }
+  return res;
 }
+
+const ATTACHMENT_FILE = /^\/api\/attachments\/[^/]+$/;
 
 function originAllowed(req: NextRequest): boolean {
   const origin = req.headers.get("origin");

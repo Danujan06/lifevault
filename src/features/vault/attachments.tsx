@@ -24,6 +24,7 @@ import { formatIsoDate } from "@/lib/format";
 import { prepareUpload, UploadPrepError } from "@/lib/image";
 import { cn } from "@/lib/utils";
 import { addLink, errorMessage, uploadAttachment, vaultKeys, withConfirmation, type AttachmentDTO } from "./api";
+import { AttachmentViewer } from "./attachment-viewer";
 import { useWarningConfirm } from "./dialogs";
 
 function sizeText(bytes: number) {
@@ -216,6 +217,7 @@ export function AttachmentGrid({
   const { upload, pending, dialog } = useUploader(ownerId, ownerType);
   const { ask: askLink, element: linkDialog } = useLinkDialog();
   const { confirm, element: confirmDialog } = useWarningConfirm();
+  const [viewing, setViewing] = useState<AttachmentDTO | null>(null);
 
   async function saveLink() {
     const l = await askLink();
@@ -267,7 +269,7 @@ export function AttachmentGrid({
                   </div>
                 </a>
               ) : (
-                <a href={`/api/attachments/${a.id}`} target="_blank" rel="noopener" className="block">
+                <button type="button" onClick={() => setViewing(a)} className="block w-full text-left" aria-label={`Open ${a.filename}`}>
                   {a.contentType.startsWith("image/") ? (
                     // Authenticated, decrypted on request; next/image can't optimise private files.
                     // eslint-disable-next-line @next/next/no-img-element
@@ -286,7 +288,7 @@ export function AttachmentGrid({
                       </span>
                     </p>
                   </div>
-                </a>
+                </button>
               )}
               <Button
                 type="button"
@@ -312,6 +314,7 @@ export function AttachmentGrid({
       {dialog}
       {linkDialog}
       {confirmDialog}
+      <AttachmentViewer attachment={viewing} onClose={() => setViewing(null)} />
     </DropZone>
   );
 }

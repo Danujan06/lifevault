@@ -28,7 +28,10 @@ export const GET = route(async (req: NextRequest, ctx: RouteContext<"/api/attach
       "X-Content-Type-Options": "nosniff",
       // Chrome's PDF viewer refuses to render sandboxed documents, so only images get the sandbox.
       "Content-Security-Policy":
-        meta.contentType === "application/pdf" ? "default-src 'none'; object-src 'self'; plugin-types application/pdf" : "sandbox; default-src 'none'",
+        meta.contentType === "application/pdf"
+          ? "default-src 'none'; object-src 'self'; plugin-types application/pdf; frame-ancestors 'self'"
+          : "sandbox; default-src 'none'; frame-ancestors 'self'",
+      "X-Frame-Options": "SAMEORIGIN",
     },
   });
 });
