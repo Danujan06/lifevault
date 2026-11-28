@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ListTodo, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
+import { Check, Clock, ListTodo, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -96,6 +96,12 @@ export function TaskList() {
                     <span>Starts {formatIsoDate(t.startDate)}</span>
                   ) : (
                     <span>Done</span>
+                  )}
+                  {t.time && (
+                    <span className="flex items-center gap-1">
+                      <Clock className="size-3" />
+                      {t.time}
+                    </span>
                   )}
                   {t.repeat !== "NONE" && (
                     <span className="flex items-center gap-1">

@@ -35,6 +35,8 @@ export function TaskDialog({
   const { confirm, element: confirmDialog } = useWarningConfirm();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // Daily to-dos only remind on the day, so the "days before" choices are hidden for them.
+  const [repeat, setRepeat] = useState<string>(task?.repeat ?? "NONE");
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -43,9 +45,10 @@ export function TaskDialog({
     const body = {
       title: str("title"),
       startDate: str("startDate"),
-      repeat: str("repeat") || "NONE",
-      reminderOffsets: REMIND_CHOICES.filter((c) => f.get(`remind-${c.days}`) === "on").map((c) => c.days),
+      repeat,
+      reminderOffsets: repeat === "DAILY" ? [0] : REMIND_CHOICES.filter((c) => f.get(`remind-${c.days}`) === "on").map((c) => c.days),
       notes: String(f.get("notes") ?? ""),
+      time: str("time"),
     };
     const found: Record<string, string> = {};
     if (!body.title) found.title = "Enter what to do";
@@ -126,7 +129,7 @@ export function TaskDialog({
             </div>
             <div className="space-y-1">
               <Label htmlFor="task-repeat">Repeat</Label>
-              <select id="task-repeat" name="repeat" defaultValue={task?.repeat ?? "NONE"} className={selectClass}>
+              <select id="task-repeat" name="repeat" value={repeat} onChange={(e) => setRepeat(e.target.value)} className={selectClass}>
                 {Object.entries(REPEAT_LABEL).map(([v, l]) => (
                   <option key={v} value={v}>
                     {l}
@@ -135,16 +138,25 @@ export function TaskDialog({
               </select>
             </div>
           </div>
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium">Remind me</legend>
-            <div className="flex flex-wrap gap-x-4">
-              {REMIND_CHOICES.map((c) => (
-                <label key={c.days} className="flex min-h-11 items-center gap-2 text-sm">
-                  <input type="checkbox" name={`remind-${c.days}`} defaultChecked={offsets.includes(c.days)} className={checkClass} /> {c.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <div className="space-y-1">
+            <Label htmlFor="task-time">Time (optional)</Label>
+            <Input id="task-time" name="time" type="time" defaultValue={task?.time ?? ""} className="h-11 md:h-9 sm:max-w-40" />
+            <p className="text-muted-foreground text-xs">With a time, your subscribed calendar alerts you at that time. Without one, it&apos;s an all-day to-do.</p>
+          </div>
+          {repeat === "DAILY" ? (
+            <p className="text-muted-foreground text-sm">Reminds you on each day (in the morning notification, and at the time above if set).</p>
+          ) : (
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium">Remind me</legend>
+              <div className="flex flex-wrap gap-x-4">
+                {REMIND_CHOICES.map((c) => (
+                  <label key={c.days} className="flex min-h-11 items-center gap-2 text-sm">
+                    <input type="checkbox" name={`remind-${c.days}`} defaultChecked={offsets.includes(c.days)} className={checkClass} /> {c.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div className="space-y-1">
             <Label htmlFor="task-notes">Notes</Label>
             <Textarea id="task-notes" name="notes" rows={2} maxLength={2000} defaultValue={task?.notes} />

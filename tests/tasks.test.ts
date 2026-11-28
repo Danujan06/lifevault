@@ -80,6 +80,13 @@ describe("taskSpecs (pure)", () => {
 });
 
 describe("to-dos service", () => {
+  it("keeps an optional time; daily to-dos only remind on the day", async () => {
+    const t = await svc().createTask(task({ repeat: "DAILY", time: "19:30", reminderOffsets: [7, 1, 0] }));
+    expect(t).toMatchObject({ time: "19:30", reminderOffsets: [0] });
+    expect(taskInput.safeParse({ title: "x", startDate: TODAY, time: "25:00" }).success).toBe(false);
+    expect((await svc().createTask(task())).time).toBe("");
+  });
+
   it("a missed day of a daily to-do is cancelled on the next refresh, not left overdue", async () => {
     const t = await svc().createTask(task({ repeat: "DAILY", startDate: TODAY }));
     expect((await open(t.id)).map((d) => d.due_date)).toEqual([TODAY, addDays(TODAY, 1)]);

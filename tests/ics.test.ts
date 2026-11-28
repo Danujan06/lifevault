@@ -47,6 +47,18 @@ describe("ICS text", () => {
     expect(ics).toContain("DTSTAMP:20261128T000000Z");
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
   });
+
+  it("a to-do with a time is a timed event (in UTC) whose alarms ring at that time", () => {
+    const ics = buildCalendar(
+      [{ uid: "t@lifevault", date: "2026-12-01", time: "19:00", summary: "Call mum", description: "x", url: "https://x", alarms: [1, 0] }],
+      new Date("2026-11-28T00:00:00Z"),
+    );
+    expect(ics).toContain("DTSTART:20261201T133000Z\r\n"); // 19:00 in Colombo (+05:30)
+    expect(ics).toContain("DTEND:20261201T140000Z\r\n");
+    expect(ics).toContain("TRIGGER:PT0M\r\n");
+    expect(ics).toContain("TRIGGER:-P1D\r\n");
+    expect(ics).not.toContain("VALUE=DATE");
+  });
 });
 
 describe("calendar feed", () => {

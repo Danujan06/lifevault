@@ -24,6 +24,7 @@ export function createTasksService({ store, today }: { store: Store; today: stri
       repeat: ((TASK_REPEATS as readonly string[]).includes(r.repeat) ? r.repeat : "NONE") as TaskRepeat,
       reminderOffsets: r.reminder_offsets ? nums(r.reminder_offsets) : [0],
       notes: r.notes,
+      time: /^\d\d:\d\d$/.test(r.time ?? "") ? r.time : "",
       next: next ? { id: next.id, dueDate: next.due_date, snoozedUntil: next.snoozed_until } : null,
       doneCount: mine.filter((d) => d.status === "DONE").length,
       createdAt: r.created_at,
@@ -36,8 +37,10 @@ export function createTasksService({ store, today }: { store: Store; today: stri
       title: i.title,
       start_date: i.startDate,
       repeat: i.repeat,
-      reminder_offsets: [...new Set(i.reminderOffsets)].sort((a, b) => b - a).join(","),
+      // Daily to-dos only remind on the day itself ("a week before" means nothing for them).
+      reminder_offsets: i.repeat === "DAILY" ? "0" : [...new Set(i.reminderOffsets)].sort((a, b) => b - a).join(","),
       notes: i.notes,
+      time: i.time,
     };
   }
 

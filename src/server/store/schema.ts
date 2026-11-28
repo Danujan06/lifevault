@@ -5,7 +5,7 @@ import { BASE_COLUMNS } from "./types";
  * Columns are matched by name, so reordering them by hand in the sheet is safe.
  * New phases add tables/columns here; ensureSchema() adds whatever is missing.
  */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 const TABLE_COLUMNS = {
   _meta: ["key", "value"],
@@ -104,6 +104,7 @@ const TABLE_COLUMNS = {
     "repeat", // NONE | DAILY | WEEKLY | MONTHLY | YEARLY
     "reminder_offsets", // days before, for the digest and calendar alarms
     "notes",
+    "time", // v8: optional HH:MM; the calendar event and its alarms use it
   ],
 } as const satisfies Record<string, readonly string[]>;
 

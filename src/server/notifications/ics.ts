@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { TZDate } from "@date-fns/tz";
 
 /** 32 random bytes, URL-safe. The URL is the credential, so only its hash is stored. */
 export function newIcsToken(): string {
@@ -18,7 +19,9 @@ export function tokenMatches(token: string, storedHash: string | null): boolean 
 
 export interface IcsEvent {
   uid: string;
-  date: string; // YYYY-MM-DD (all-day)
+  date: string; // YYYY-MM-DD
+  /** HH:MM local time: a 30-minute event whose alarms ring at that time. Without it: all day. */
+  time?: string;
   summary: string;
   description: string;
   url: string;
@@ -64,6 +67,19 @@ export function alarmTrigger(daysBefore: number): string {
   return daysBefore <= 0 ? "PT9H" : `-PT${daysBefore * 24 - 9}H`;
 }
 
+/** Trigger for a timed event: at the time itself, or n days before at the same time. */
+export function timedTrigger(daysBefore: number): string {
+  return daysBefore <= 0 ? "PT0M" : `-P${daysBefore}D`;
+}
+
+/** A local date + HH:MM in `tz`, plus `addMinutes`, as a UTC iCalendar stamp (YYYYMMDDTHHMMSSZ). */
+function utcStamp(iso: string, hhmm: string, tz: string, addMinutes: number): string {
+  const [y, mo, d] = iso.split("-").map(Number);
+  const [h, mi] = hhmm.split(":").map(Number);
+  const local = new TZDate(y, mo - 1, d, h, mi + addMinutes, 0, tz);
+  return new Date(local.getTime()).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+}
+
 export function buildCalendar(events: IcsEvent[], now = new Date(), tz = "Asia/Colombo"): string {
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const lines = [
@@ -82,15 +98,16 @@ export function buildCalendar(events: IcsEvent[], now = new Date(), tz = "Asia/C
       "BEGIN:VEVENT",
       `UID:${e.uid}`,
       `DTSTAMP:${stamp}`,
-      `DTSTART;VALUE=DATE:${compact(e.date)}`,
-      `DTEND;VALUE=DATE:${compact(nextDay(e.date))}`,
+      ...(e.time
+        ? [`DTSTART:${utcStamp(e.date, e.time, tz, 0)}`, `DTEND:${utcStamp(e.date, e.time, tz, 30)}`]
+        : [`DTSTART;VALUE=DATE:${compact(e.date)}`, `DTEND;VALUE=DATE:${compact(nextDay(e.date))}`]),
       `SUMMARY:${escapeText(e.summary)}`,
       `DESCRIPTION:${escapeText(e.description)}`,
       `URL:${e.url}`,
       "TRANSP:TRANSPARENT",
     );
     for (const d of [...new Set(e.alarms)].sort((a, b) => b - a)) {
-      lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeText(e.summary)}`, `TRIGGER:${alarmTrigger(d)}`, "END:VALARM");
+      lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeText(e.summary)}`, `TRIGGER:${e.time ? timedTrigger(d) : alarmTrigger(d)}`, "END:VALARM");
     }
     lines.push("END:VEVENT");
   }

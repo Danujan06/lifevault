@@ -8,6 +8,8 @@ export const taskInput = z.object({
   repeat: z.enum(TASK_REPEATS).default("NONE"),
   reminderOffsets: z.array(z.number().int().min(0).max(60)).max(4).default([0]),
   notes: z.string().max(2000).default(""),
+  /** Optional time of day (HH:MM, 24-hour). */
+  time: z.union([z.literal(""), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Not a real time")]).default(""),
   acknowledgeWarnings: z.boolean().default(false),
 });
 export type TaskInput = z.infer<typeof taskInput>;
@@ -19,6 +21,8 @@ export interface TaskDTO {
   repeat: TaskRepeat;
   reminderOffsets: number[];
   notes: string;
+  /** HH:MM or "" (all day). */
+  time: string;
   /** Next open occurrence. */
   next: { id: string; dueDate: string; snoozedUntil: string } | null;
   doneCount: number;

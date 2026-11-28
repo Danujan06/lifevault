@@ -8,6 +8,8 @@ import { buildCalendar, type IcsEvent } from "./ics";
  * each with a stable UID, an alarm per reminder offset, and a deep link as the description.
  * Amounts only when "minimal notifications" is off; never secret values.
  */
+const taskTime = (t: string | undefined) => (t && /^\d\d:\d\d$/.test(t) ? t : undefined);
+
 export async function calendarFeed(store: Store, opts: { today: string; origin: string; minimal: boolean; now?: Date }): Promise<string> {
   const t = await store.batchList(["due_items", "obligations", "vault_records", "tasks"]);
   const sources = {
@@ -33,6 +35,7 @@ export async function calendarFeed(store: Store, opts: { today: string; origin: 
         description: link,
         url: link,
         alarms: offsetsFor(d, sources),
+        time: d.source_type === "TASK" ? taskTime(sources.tasks.get(d.source_id)?.time) : undefined,
       };
     });
   return buildCalendar(events, opts.now);
