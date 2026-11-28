@@ -39,7 +39,17 @@ export type AuditAction =
   | "item.unclaim"
   | "memo.create"
   | "memo.update"
-  | "memo.delete";
+  | "memo.delete"
+  | "push.subscribe"
+  | "push.unsubscribe"
+  | "push.test"
+  | "notifications.settings"
+  | "ics.rotate"
+  | "ics.revoke"
+  | "cron.daily"
+  | "cron.denied"
+  | "backup.weekly"
+  | "backup.failed";
 
 export interface AuditContext {
   ip?: string;

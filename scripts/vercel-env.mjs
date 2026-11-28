@@ -63,6 +63,16 @@ console.log("\nGenerated secrets");
 add("LV_SESSION_SECRET", randomBytes(48).toString("base64url"), true);
 add("CRON_SECRET", randomBytes(32).toString("base64url"), true);
 
+// Web Push (Phase 5). The public key is not secret; the private one is.
+if (exists("VAPID_PUBLIC_KEY") || exists("VAPID_PRIVATE_KEY")) {
+  console.log("  = VAPID keys already set, kept");
+} else {
+  const webpush = await import("web-push");
+  const vapid = webpush.generateVAPIDKeys();
+  add("VAPID_PUBLIC_KEY", vapid.publicKey, false);
+  add("VAPID_PRIVATE_KEY", vapid.privateKey, true);
+}
+
 let newMasterKey = null;
 if (exists("LV_MASTER_KEYS")) {
   console.log("  = LV_MASTER_KEYS already set, kept (never replaced by this script)");

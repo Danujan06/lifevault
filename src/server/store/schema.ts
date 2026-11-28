@@ -5,7 +5,7 @@ import { BASE_COLUMNS } from "./types";
  * Columns are matched by name, so reordering them by hand in the sheet is safe.
  * New phases add tables/columns here; ensureSchema() adds whatever is missing.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const TABLE_COLUMNS = {
   _meta: ["key", "value"],
@@ -92,6 +92,9 @@ const TABLE_COLUMNS = {
     "notes",
   ],
   memos: ["title", "body", "secure_body" /* encrypted */, "remind_on", "pinned", "tags"],
+  // v5: Notifications
+  push_subscriptions: ["endpoint", "p256dh", "auth", "device_label", "last_success_at", "failure_count"],
+  notification_log: ["dedupe_key", "channel", "sent_at", "item_count", "status"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type TableName = keyof typeof TABLE_COLUMNS;

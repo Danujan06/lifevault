@@ -31,6 +31,10 @@ export default defineConfig({
       LV_ACTIVE_KEY_ID: "e2e",
       LV_PIN_IDLE_MINUTES: "5",
       LV_ALLOWED_EMAIL: "owner@example.com",
+      CRON_SECRET: "e2e-cron-secret-not-used-anywhere-else",
+      LV_PUSH_DRY_RUN: "true", // pushes are recorded, never sent
+      VAPID_PUBLIC_KEY: "",
+      VAPID_PRIVATE_KEY: "",
       // Blank out anything a developer's .env.local might add, so tests never depend on
       // (or touch) a real Google account.
       GOOGLE_CLIENT_ID: "",

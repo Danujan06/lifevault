@@ -2,7 +2,15 @@ import "server-only";
 import { getStore } from "@/server/store";
 
 /** Key/value settings stored in the `settings` tab. */
-export type SettingKey = "pin_hash" | "pin_failed_count" | "session_epoch" | "theme" | "materialised_on";
+export type SettingKey =
+  | "pin_hash"
+  | "pin_failed_count"
+  | "session_epoch"
+  | "theme"
+  | "materialised_on"
+  | "minimal_notifications"
+  | "ics_token_hash"
+  | "ics_created_at";
 
 export async function getSetting(key: SettingKey): Promise<string | null> {
   const store = await getStore();

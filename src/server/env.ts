@@ -26,6 +26,14 @@ const schema = z.object({
   GOOGLE_REFRESH_TOKEN: z.string().optional(),
   LV_SPREADSHEET_ID: z.string().optional(),
   LV_DRIVE_FOLDER_ID: z.string().optional(),
+  // Phase 5: notifications
+  CRON_SECRET: z.string().optional(),
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  /** "mailto:..." or an https URL; defaults to the app's own URL. */
+  VAPID_SUBJECT: z.string().optional(),
+  /** Local dev / e2e only: record pushes instead of sending them. Ignored on Vercel. */
+  LV_PUSH_DRY_RUN: boolString,
 });
 
 export type Env = z.infer<typeof schema>;
@@ -69,6 +77,15 @@ export function devLoginAllowed(): boolean {
 
 export function googleSignInConfigured(): boolean {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.LV_ALLOWED_EMAIL);
+}
+
+/** Push can be sent when both VAPID keys are configured (or in the local dry-run mode). */
+export function pushConfigured(): boolean {
+  return Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+}
+
+export function pushDryRun(): boolean {
+  return process.env.LV_PUSH_DRY_RUN === "true" && !isOnVercel();
 }
 
 /** For tests only. */

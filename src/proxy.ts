@@ -11,7 +11,8 @@ import { signUnlock, verifySession, verifyUnlock } from "@/server/auth/tokens";
  */
 
 const PUBLIC_PAGES = new Set(["/login", "/offline", "/privacy"]);
-const PUBLIC_API = ["/api/auth/", "/api/health", "/api/lock", "/api/dev/"];
+// /api/cron/* checks CRON_SECRET itself; /api/ics/<token> is authorised by its secret token.
+const PUBLIC_API = ["/api/auth/", "/api/health", "/api/lock", "/api/dev/", "/api/cron/", "/api/ics/"];
 const SESSION_ONLY_PAGES = new Set(["/lock", "/setup-pin"]);
 const SESSION_ONLY_API = new Set(["/api/unlock", "/api/pin"]);
 const UNLOCK_REFRESH_AFTER_SECONDS = 60;
