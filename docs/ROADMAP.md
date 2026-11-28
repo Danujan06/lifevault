@@ -8,25 +8,23 @@ Ideas from the product review of 28/11/2026, and what was decided about each.
 
 ## Done
 
-- **Auto-lock you can set yourself**, separately for phones and computers (Settings → Auto-lock): idle time and what happens when you switch away from the app.
+- **Auto-lock you can set yourself**, separately for phones and computers (Settings → Auto-lock).
+- **Home:** a Today card first, then one Coming up timeline (due items + document and warranty ends, nothing listed twice).
+- **Phone bottom bar:** To-dos instead of Purchases (Purchases moved to ☰).
+- **To-dos:** optional time of day (timed calendar alerts); daily to-dos remind on the day only.
+- **Spending** page: last 12 months of payments and purchases, by month and category.
+- **Warranty claim pack:** receipt, warranty card and a summary, shared in one go.
+- **Scan pages:** several photos saved as one PDF.
+- **Export everything** as a ZIP (PIN required; secrets only when ticked).
+- **Settings:** Change PIN behind a button; calendar feed under Advanced; push notifications first.
 
 ## Decided against
 
 - **A default for "Encrypted or readable in Drive".** Every upload keeps asking: the choice is made file by file.
 - **Merging Memos and To-dos.** They're different things: memos are undated notes (websites to remember, things to study or buy some day); to-dos have dates.
 
-## To discuss
+## Held back (needs a decision)
 
-1. A "Today" strip at the top of Home (what's due today, one-tap Done).
-2. Bottom bar on phones: To-dos (or a Today tab) instead of Purchases; Calendar and To-dos are behind ☰.
-3. For daily to-dos, offer only "at a time of day" reminders.
-4. Reminder times (e.g. 7:00 pm), not just "on the day".
-5. Spending view: monthly totals of payments and purchases.
-6. Warranty claim pack: share the receipt, warranty card and item details in one go.
-7. Scan documents with the camera (auto-crop, several pages into one PDF).
-8. Read dates from a scanned receipt or ID and suggest the purchase or expiry date.
-9. Export everything (a ZIP of the data and files).
-10. Offline, read-only pinned numbers.
-11. Calendar feed vs. push notifications overlap: push by default, the feed as an advanced option.
-12. Merge "Expiring in 60 days" and "due in 14 days" into one timeline on Home.
-13. Collapse the Change PIN form behind a button.
+- **Reading dates from a scanned receipt or ID.** Needs text recognition: either a ~10 MB on-device library (slow on a phone) or sending the image to an outside AI/OCR service (your document leaves LifeVault). Pick one before building it.
+- **Offline pinned numbers.** Would store secret numbers on the phone, which LifeVault deliberately never does. Possible with a separate offline PIN and on-device encryption, but it weakens the "nothing on the device" rule. Decide whether it's worth it.
+- **Auto-crop for scans.** Edge detection needs a large image library; pages are saved as photographed for now.

@@ -32,7 +32,7 @@ The PIN box only accepts digits, so letters and symbols are ignored as you type.
 - **Android / desktop Chrome or Edge:** use the install icon in the address bar, or **Menu → Apps → Install LifeVault**.
 
 ### On iPhone
-- The bottom bar holds **Home, Vault, ＋, Payments and Purchases**. **Memos, To-dos, Calendar and Settings** are under the **☰** menu at the top right. Search and Lock now sit next to it.
+- The bottom bar holds **Home, Vault, ＋, Payments and To-dos**. **Purchases, Memos, Calendar, Spending and Settings** are under the **☰** menu at the top right. Search and Lock now sit next to it.
 - **＋** opens Quick capture (Document, Payment, Purchase, Memo, To-do). On forms, **Take photo** opens the camera directly.
 - On long forms, **Save** and **Cancel** stay pinned above the bottom bar.
 - In the Calendar, days with items show coloured dots. Tap a day to see its list underneath.
@@ -43,8 +43,8 @@ The PIN box only accepts digits, so letters and symbols are ignored as you type.
 ## 2. Home
 
 Home is your daily overview:
-- **Overdue & due in 14 days.** Overdue items come first, shown in red with how many days late they are. Each row has **Pay** (for bills) or **Done** (for everything else), and a **⋯** menu with Snooze and Skip.
-- **Expiring in 60 days.** Documents and warranties about to run out.
+- **Today.** What's overdue (in red, with how many days late) and what's due today. Each row has **Pay** (for bills) or **Done** (for everything else), and a **⋯** menu with Snooze and Skip.
+- **Coming up.** One timeline: bills, to-dos and reminders in the next 14 days, plus documents and warranties that end within 60 days. Nothing is listed twice.
 - **Pinned numbers.** Secure numbers you pinned, for one-tap copying.
 
 Snoozed items disappear from Home until the snooze date, then come back.
@@ -95,6 +95,8 @@ Attach a photo or PDF to any document, payment, purchase or memo.
 - Each file shows **Encrypted** or **Readable**, its size and the date. Both kinds open normally inside LifeVault.
 - Files that only pretend to be a photo or PDF (e.g. a renamed script or web page) are refused. So are empty files.
 - Deleted files go to your **Drive trash for 30 days**.
+- **Opening a file** shows it full screen inside LifeVault. **✕** closes it. The share icon sends the file itself (Mail, WhatsApp, Files) on phones; the download icon saves it.
+- **Scan pages** turns several photos into one PDF: take one photo per page (or add photos), remove any bad ones, name it, and **Save as PDF**. It's then uploaded like any other file. Very long scans are shrunk to fit 4 MB; if it still doesn't fit, split it into two scans.
 
 ### Finding things
 Type in the search box on the Vault page, or use the category chips. Search ignores capitals and accents ("cafe" finds "Café"). Encrypted numbers and secure notes are **never** searchable, by design.
@@ -154,6 +156,7 @@ On an item with a warranty, choose **Record a warranty claim**:
 - The claim date can't be in the future, before the purchase, or after the warranty ended.
 - Items without a warranty can't be claimed.
 - A claim stops the warranty reminder. **Withdraw claim** brings it back.
+- **Claim pack** gathers the receipt, the warranty card and photos, and a summary (item, model, serial number, store, dates) and opens the share sheet so you can send it all to the shop or service centre. On a computer the files download instead.
 
 Filter the list with **All / Active / Expiring / Expired / Claimed** or by year, or search by item, brand, model or store.
 
@@ -186,8 +189,9 @@ Add one from:
 |---|---|
 | What to do | **Required**, up to 120 characters |
 | Date | When it's due |
-| Repeat | Never, weekly, monthly or yearly |
-| Remind me | Up to 4 reminders, from 0 to 60 days before |
+| Time | Optional. With a time, your subscribed calendar alerts you at that time |
+| Repeat | Never, every day, weekly, monthly or yearly |
+| Remind me | Up to 4 reminders, from 0 to 60 days before (daily to-dos: on the day only) |
 | Notes | Up to 2,000 characters |
 
 To-dos show on **Home, in the calendar and in the morning notification**, with **Done**, **Snooze** and **Undo** like other items.
@@ -196,6 +200,8 @@ To-dos show on **Home, in the calendar and in the morning notification**, with *
 - A to-do dated in the past shows straight away as overdue.
 - A to-do more than about a year away shows as **"Starts <date>"** until it comes within range of the reminders.
 - To-dos have no amount, so they use **Done**, not Pay.
+- A **daily** to-do shows today and tomorrow. A day you miss is dropped, not kept as overdue.
+- The morning notification is sent once a day; for an alert at a to-do's exact time, subscribe to the calendar feed.
 - The card-number check applies to to-do notes too.
 
 ---
@@ -208,10 +214,16 @@ The Calendar shows everything with a date: bills, card statements, renewals, war
 - Tap a day, then **Add to-do**, to add a to-do with that date already filled in.
 
 ### Calendar feed (Outlook, iPhone or Google Calendar)
-**Settings → Calendar feed → Create calendar link** gives a private link you can subscribe to. It includes alarms before each item and works even when the app isn't open.
+**Settings → Advanced: calendar feed → Create calendar link** gives a private link you can subscribe to. It includes alarms before each item and works even when the app isn't open.
 - **Anyone with the link can see titles and dates.** Keep it private.
 - Creating a new link, or turning the feed off, stops the old link in every calendar that uses it.
 - With **Minimal notifications** on, amounts are left out of the feed.
+
+### Spending
+**Spending** (sidebar, or ☰ on iPhone) shows what went out each month over the last 12 months: payments you recorded with **Pay** (by the day you paid) and purchases (by purchase date).
+- The tiles show the chosen month, the monthly average and the 12-month total.
+- Tap a month's bar to see it broken down by category (insurance, loans, cards, purchases…).
+- Amounts in other currencies are shown separately (pick the currency at the top); nothing is converted.
 
 ---
 
@@ -237,7 +249,11 @@ Press **Ctrl+K** (or **⌘K** on Mac, or tap the search icon on iPhone) to searc
 ## 11. Settings
 
 - **Appearance:** Light, Dark or System.
-- **PIN lock:** change your PIN (you need the current one).
+- **Auto-lock:** how long LifeVault may sit idle, and when it locks after you switch away, set separately for your phone and your computer.
+- **Unlock with Face ID** (phones): use Face ID or fingerprint instead of typing the PIN. Needs your PIN to turn on; remove a device from the same card.
+- **PIN lock:** **Change PIN** (you need the current one).
+- **Export everything:** a ZIP of all your records (data.json) and every stored photo and PDF. Needs your PIN. Tick *Include secret numbers and secure notes* only if you'll keep the ZIP somewhere safe: they're in plain text.
+- **Advanced: calendar feed:** see *Calendar feed* above.
 - **Account:** Lock now, Sign out, or **Sign out everywhere** (every device, including this one).
 - **About:** where your data lives (Google Sheets), timezone (Asia/Colombo), currency (LKR) and date format (DD/MM/YYYY).
 
