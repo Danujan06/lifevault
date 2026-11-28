@@ -6,6 +6,9 @@ Ideas from the product review of 28/11/2026, and what was decided about each.
 
 - **Family sharing / emergency access.** A trusted person can see selected documents (for example insurance, IDs, bank contacts) — normally, or only after an emergency request you don't answer within a set time. Needs a second sign-in identity, per-record sharing, and an audit trail of what they opened.
 
+- **Offline pinned numbers.** View pinned numbers without a connection. Would keep them on the phone, encrypted under a separate offline PIN; today LifeVault stores nothing on the device, so this needs a careful security design first.
+- **Auto-crop for scans.** Detect the page edges and straighten each photo before it goes into the PDF. Needs an image-processing library loaded only when scanning.
+
 ## Done
 
 - **Auto-lock you can set yourself**, separately for phones and computers (Settings → Auto-lock).
@@ -23,8 +26,3 @@ Ideas from the product review of 28/11/2026, and what was decided about each.
 - **A default for "Encrypted or readable in Drive".** Every upload keeps asking: the choice is made file by file.
 - **Reading dates from scans (OCR).** Decided 28/11/2026: dates stay typed by hand. On-device recognition is slow and weak on real receipts; an outside service would send documents out of LifeVault.
 - **Merging Memos and To-dos.** They're different things: memos are undated notes (websites to remember, things to study or buy some day); to-dos have dates.
-
-## Held back (needs a decision)
-
-- **Offline pinned numbers.** Would store secret numbers on the phone, which LifeVault deliberately never does. Possible with a separate offline PIN and on-device encryption, but it weakens the "nothing on the device" rule. Decide whether it's worth it.
-- **Auto-crop for scans.** Edge detection needs a large image library; pages are saved as photographed for now.
