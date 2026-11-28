@@ -14,7 +14,13 @@ const nums = (v: string) =>
     .filter((n) => Number.isInteger(n) && n >= 0);
 
 /** Reminder lead times (days before the due date) for one due item, from its source. */
-export function offsetsFor(item: StoredRow, sources: { obligations: Map<string, StoredRow>; vault: Map<string, StoredRow> }): number[] {
+export interface OffsetSources {
+  obligations: Map<string, StoredRow>;
+  vault: Map<string, StoredRow>;
+  tasks?: Map<string, StoredRow>;
+}
+
+export function offsetsFor(item: StoredRow, sources: OffsetSources): number[] {
   switch (item.source_type) {
     case "OBLIGATION": {
       if (item.kind === "STATEMENT") return [0];
@@ -33,6 +39,10 @@ export function offsetsFor(item: StoredRow, sources: { obligations: Map<string, 
       return SERVICE_OFFSETS;
     case "MEMO":
       return MEMO_OFFSETS;
+    case "TASK": {
+      const k = sources.tasks?.get(item.source_id);
+      return k?.reminder_offsets ? nums(k.reminder_offsets) : [0];
+    }
     default:
       return [0];
   }
@@ -76,7 +86,7 @@ export interface DigestItem {
 
 export function selectDigest(
   dueItems: StoredRow[],
-  sources: { obligations: Map<string, StoredRow>; vault: Map<string, StoredRow> },
+  sources: OffsetSources,
   today: string,
   lastDigestDay: string | null,
 ): DigestItem[] {

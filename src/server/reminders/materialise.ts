@@ -1,5 +1,5 @@
 import type { RawRow, Store, StoredRow } from "@/server/store/types";
-import { memoSpecs, obligationSpecs, purchaseItemSpecs, SOURCE_TYPES, vaultExpirySpecs, type DueSpec, type SourceType } from "./specs";
+import { memoSpecs, obligationSpecs, purchaseItemSpecs, SOURCE_TYPES, taskSpecs, vaultExpirySpecs, type DueSpec, type SourceType } from "./specs";
 
 const keyOf = (r: RawRow) => `${r.source_type}|${r.source_id}|${r.kind}|${r.cycle_key}`;
 const specKey = (s: DueSpec) => `${s.sourceType}|${s.sourceId}|${s.kind}|${s.cycleKey}`;
@@ -87,7 +87,7 @@ export async function applyPlan(store: Store, plan: Plan): Promise<void> {
  * edit; source ids are UUIDs, so the id alone identifies it (one purchase item owns three kinds).
  */
 export async function materialise(store: Store, today: string, only?: { sourceType?: SourceType; sourceId: string } | { sourceIds: string[] }) {
-  const t = await store.batchList(["obligations", "vault_records", "invoices", "purchase_items", "memos", "due_items"], { includeDeleted: true });
+  const t = await store.batchList(["obligations", "vault_records", "invoices", "purchase_items", "memos", "tasks", "due_items"], { includeDeleted: true });
   const live = (rows: StoredRow[]) => rows.filter((r) => !r.deleted_at);
   const dueItems = live(t.due_items);
   const ids = only ? new Set("sourceIds" in only ? only.sourceIds : [only.sourceId]) : null;
@@ -99,6 +99,7 @@ export async function materialise(store: Store, today: string, only?: { sourceTy
   for (const r of t.vault_records.filter(mine)) specs.push(...vaultExpirySpecs(r));
   for (const it of t.purchase_items.filter(mine)) specs.push(...purchaseItemSpecs(it, invoices.get(it.invoice_id), today));
   for (const m of t.memos.filter(mine)) specs.push(...memoSpecs(m));
+  for (const k of t.tasks.filter(mine)) specs.push(...taskSpecs(k, today));
 
   const known = new Set<string>(SOURCE_TYPES);
   const existing = dueItems.filter((d) => (ids ? ids.has(d.source_id) : known.has(d.source_type)));

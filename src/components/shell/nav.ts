@@ -3,6 +3,7 @@ import {
   CreditCard,
   Home,
   KeyRound,
+  ListTodo,
   Settings,
   ShoppingBag,
   StickyNote,
@@ -22,6 +23,7 @@ export const SIDEBAR_NAV: NavItem[] = [
   { href: "/payments", label: "Payments", icon: CreditCard },
   { href: "/purchases", label: "Purchases", icon: ShoppingBag },
   { href: "/memos", label: "Memos", icon: StickyNote },
+  { href: "/todos", label: "To-dos", icon: ListTodo },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
 ];
 
@@ -40,6 +42,7 @@ export const BOTTOM_NAV_RIGHT: NavItem[] = [
 /** iPhone top-bar menu (☰). */
 export const MENU_NAV: NavItem[] = [
   { href: "/memos", label: "Memos", icon: StickyNote },
+  { href: "/todos", label: "To-dos", icon: ListTodo },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

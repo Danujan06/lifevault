@@ -33,6 +33,7 @@ export interface DueDetail {
     returnDeadline: string;
   } | null;
   memo: { id: string; title: string; body: string } | null;
+  task: { id: string; title: string; notes: string; repeat: string; startDate: string } | null;
   recentPayments: PaymentDTO[];
 }
 

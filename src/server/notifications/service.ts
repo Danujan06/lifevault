@@ -77,10 +77,10 @@ export function createNotificationsService({ store, sender, today, minimal }: No
   }
 
   async function digestItems(): Promise<DigestItem[]> {
-    const t = await store.batchList(["due_items", "obligations", "vault_records"]);
+    const t = await store.batchList(["due_items", "obligations", "vault_records", "tasks"]);
     return selectDigest(
       t.due_items,
-      { obligations: new Map(t.obligations.map((o) => [o.id, o])), vault: new Map(t.vault_records.map((r) => [r.id, r])) },
+      { obligations: new Map(t.obligations.map((o) => [o.id, o])), vault: new Map(t.vault_records.map((r) => [r.id, r])), tasks: new Map(t.tasks.map((k) => [k.id, k])) },
       today,
       await lastDigestDay(),
     );

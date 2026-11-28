@@ -9,8 +9,12 @@ import { buildCalendar, type IcsEvent } from "./ics";
  * Amounts only when "minimal notifications" is off; never secret values.
  */
 export async function calendarFeed(store: Store, opts: { today: string; origin: string; minimal: boolean; now?: Date }): Promise<string> {
-  const t = await store.batchList(["due_items", "obligations", "vault_records"]);
-  const sources = { obligations: new Map(t.obligations.map((o) => [o.id, o])), vault: new Map(t.vault_records.map((r) => [r.id, r])) };
+  const t = await store.batchList(["due_items", "obligations", "vault_records", "tasks"]);
+  const sources = {
+    obligations: new Map(t.obligations.map((o) => [o.id, o])),
+    vault: new Map(t.vault_records.map((r) => [r.id, r])),
+    tasks: new Map(t.tasks.map((k) => [k.id, k])),
+  };
   const from = addDays(opts.today, -30);
   const to = addDays(opts.today, 365);
   const fmt = (amount: string, currency: string) =>

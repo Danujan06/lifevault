@@ -1,6 +1,6 @@
 import type { Store, StoredRow } from "@/server/store/types";
 
-export type SearchModule = "vault" | "payments" | "purchases" | "memos";
+export type SearchModule = "vault" | "payments" | "purchases" | "memos" | "todos";
 
 export interface SearchHit {
   module: SearchModule;
@@ -38,7 +38,7 @@ export async function search(store: Store, q: string, module?: SearchModule, lim
   const words = normalise(q).split(/\s+/).filter(Boolean).slice(0, 8);
   if (!words.length) return [];
   const want = (m: SearchModule) => !module || module === m;
-  const t = await store.batchList(["vault_records", "obligations", "invoices", "purchase_items", "memos"]);
+  const t = await store.batchList(["vault_records", "obligations", "invoices", "purchase_items", "memos", "tasks"]);
   const hits: SearchHit[] = [];
   const add = (module: SearchModule, r: StoredRow, title: string, subtitle: string, href: string, fields: string[]) => {
     const score = scoreFields(words, fields);
@@ -70,6 +70,9 @@ export async function search(store: Store, q: string, module?: SearchModule, lim
   }
   if (want("memos")) {
     for (const m of t.memos) add("memos", m, m.title, m.remind_on ? `reminder ${m.remind_on}` : m.body.slice(0, 80), `/memos/${m.id}`, [m.title, m.tags, m.body]);
+  }
+  if (want("todos")) {
+    for (const k of t.tasks) add("todos", k, k.title, k.repeat && k.repeat !== "NONE" ? `repeats ${k.repeat.toLowerCase()}` : k.start_date, "/todos", [k.title, k.notes]);
   }
   return hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, limit);
 }

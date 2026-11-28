@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { formatIsoDate, formatMoney } from "@/lib/format";
 import { timelineMeta } from "@/lib/timeline-meta";
+import { REPEAT_LABEL, type TaskDTO } from "@/features/tasks/api";
+import { TaskDialog } from "@/features/tasks/task-dialog";
 import type { AttachmentDTO } from "@/features/vault/api";
 import { AttachmentGrid } from "@/features/vault/attachments";
 import { useDue } from "./api";
@@ -33,7 +35,7 @@ export function DueDetail({ id }: { id: string }) {
 type DueDetailData = NonNullable<ReturnType<typeof useDue>["data"]>;
 
 function DueDetailView({ data, payOpen, setPayOpen }: { data: DueDetailData; payOpen: boolean; setPayOpen: (v: boolean) => void }) {
-  const { item, obligation, document, payments, previous, recentPayments, purchase, memo } = data;
+  const { item, obligation, document, payments, previous, recentPayments, purchase, memo, task } = data;
   const a = useDueActions(item);
   const payable = item.kind === "PAY" || item.kind === "CONFIRM_DEBIT";
   const open = item.status === "OPEN";
@@ -45,8 +47,10 @@ function DueDetailView({ data, payOpen, setPayOpen }: { data: DueDetailData; pay
         ? `/purchases/${purchase.invoiceId}`
         : memo
           ? `/memos/${memo.id}`
-          : "/";
-  const backLabel = obligation?.title ?? document?.title ?? purchase?.itemName ?? memo?.title ?? "Home";
+          : task
+            ? "/todos"
+            : "/";
+  const backLabel = obligation?.title ?? document?.title ?? purchase?.itemName ?? memo?.title ?? (task ? "To-dos" : "Home");
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -131,6 +135,7 @@ function DueDetailView({ data, payOpen, setPayOpen }: { data: DueDetailData; pay
 
       {document && <DocumentFiles documentId={document.id} renewal={item.kind === "EXPIRY" || obligation?.type === "INSURANCE" || obligation?.type === "RENEWAL"} />}
       {purchase && <PurchaseContext purchase={purchase} />}
+      {task && <TaskContext taskId={task.id} notes={task.notes} />}
       {memo && (
         <Card>
           <CardHeader>
@@ -285,6 +290,33 @@ function DocumentFiles({ documentId, renewal }: { documentId: string; renewal: b
         {renewal && <p className="text-muted-foreground text-xs">Renewed? Add the new policy or licence here; older files stay for reference.</p>}
         <AttachmentGrid ownerId={documentId} attachments={data ?? []} emptyText="No files on the linked document yet." />
       </CardContent>
+    </Card>
+  );
+}
+
+/** To-do items: notes, and edit right here (changes apply to upcoming dates). */
+function TaskContext({ taskId, notes }: { taskId: string; notes: string }) {
+  const [open, setOpen] = useState(false);
+  const { data } = useQuery({ queryKey: ["tasks", "one", taskId], queryFn: () => api<{ task: TaskDTO }>(`/api/tasks/${taskId}`).then((r) => r.task) });
+  return (
+    <Card data-testid="task-context">
+      <CardHeader>
+        <CardTitle className="text-base">To-do</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        {notes ? <p className="whitespace-pre-wrap">{notes}</p> : <p className="text-muted-foreground">No notes.</p>}
+        {data && data.repeat !== "NONE" && <p className="text-muted-foreground text-xs">{REPEAT_LABEL[data.repeat]}. Marking this one done keeps the next date.</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setOpen(true)} disabled={!data}>
+            <Pencil />
+            Edit to-do
+          </Button>
+          <Button asChild variant="ghost">
+            <Link href="/todos">All to-dos</Link>
+          </Button>
+        </div>
+      </CardContent>
+      {data && <TaskDialog open={open} onOpenChange={setOpen} task={data} />}
     </Card>
   );
 }

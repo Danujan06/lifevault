@@ -5,7 +5,7 @@ import { BASE_COLUMNS } from "./types";
  * Columns are matched by name, so reordering them by hand in the sheet is safe.
  * New phases add tables/columns here; ensureSchema() adds whatever is missing.
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 const TABLE_COLUMNS = {
   _meta: ["key", "value"],
@@ -34,7 +34,8 @@ const TABLE_COLUMNS = {
     "size_bytes",
     "blob_id", // Drive file id (or memory key in dev)
     "file_key", // encrypted per-file data key
-    "sha256", // of the stored ciphertext
+    "sha256", // of the stored blob
+    "encrypted", // v6: "false" = stored as a normal, readable file in Drive; blank/"true" = encrypted
   ],
   // v3: Payments and the reminder timeline
   obligations: [
@@ -95,6 +96,14 @@ const TABLE_COLUMNS = {
   // v5: Notifications
   push_subscriptions: ["endpoint", "p256dh", "auth", "device_label", "last_success_at", "failure_count"],
   notification_log: ["dedupe_key", "channel", "sent_at", "item_count", "status"],
+  // v6: To-dos / reminders created from the calendar
+  tasks: [
+    "title",
+    "start_date", // first (or only) date
+    "repeat", // NONE | WEEKLY | MONTHLY | YEARLY
+    "reminder_offsets", // days before, for the digest and calendar alarms
+    "notes",
+  ],
 } as const satisfies Record<string, readonly string[]>;
 
 export type TableName = keyof typeof TABLE_COLUMNS;

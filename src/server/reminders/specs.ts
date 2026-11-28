@@ -1,12 +1,12 @@
 import { todayIso } from "@/lib/format";
 import { warrantyExpiry } from "@/lib/warranty";
 import type { StoredRow } from "@/server/store/types";
-import { addMonthsIso, isValidIso } from "./dates";
+import { addDays, addMonthsIso, isValidIso } from "./dates";
 import { cardCycles, occurrences, parseDueRule, parseRecurrence } from "./recurrence";
 
-export const SOURCE_TYPES = ["OBLIGATION", "VAULT_EXPIRY", "WARRANTY", "RETURN_WINDOW", "SERVICE", "MEMO"] as const;
+export const SOURCE_TYPES = ["OBLIGATION", "VAULT_EXPIRY", "WARRANTY", "RETURN_WINDOW", "SERVICE", "MEMO", "TASK"] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
-export const DUE_KINDS = ["PAY", "CONFIRM_DEBIT", "STATEMENT", "EXPIRY", "WARRANTY_END", "RETURN_CLOSE", "SERVICE", "MEMO"] as const;
+export const DUE_KINDS = ["PAY", "CONFIRM_DEBIT", "STATEMENT", "EXPIRY", "WARRANTY_END", "RETURN_CLOSE", "SERVICE", "MEMO", "TASK"] as const;
 export type DueKind = (typeof DUE_KINDS)[number];
 
 /** What a source says should exist on the timeline. The materialiser turns these into due_items rows. */
@@ -141,4 +141,37 @@ export function purchaseItemSpecs(item: StoredRow, invoice: StoredRow | undefine
 export function memoSpecs(m: StoredRow): DueSpec[] {
   if (m.deleted_at || !m.remind_on || !isValidIso(m.remind_on)) return [];
   return [one("MEMO", m.id, "MEMO", `rem-${m.remind_on}`, m.title || "Memo", m.remind_on)];
+}
+
+export const TASK_REPEATS = ["NONE", "WEEKLY", "MONTHLY", "YEARLY"] as const;
+export type TaskRepeat = (typeof TASK_REPEATS)[number];
+/** Weekly to-dos are kept 12 weeks ahead (not 13 months) so one task doesn't add 56 rows. */
+export const WEEKLY_HORIZON_DAYS = 84;
+
+/**
+ * A to-do. One-off: one TASK item on its date (cycle "on-<date>": changing the date replaces the
+ * open item, a done one stays done). Repeating: every week / month / year from the start date,
+ * computed from the anchor (31st -> month end, no drift); cycles "wk-<n>", "YYYY-MM", "YYYY", so
+ * renaming or moving the day updates the same rows. Repeats before the day the to-do was added
+ * are skipped, so a past start date doesn't flood Home.
+ */
+export function taskSpecs(t: StoredRow, today: string): DueSpec[] {
+  if (t.deleted_at || !isValidIso(t.start_date)) return [];
+  const repeat = (TASK_REPEATS as readonly string[]).includes(t.repeat) ? (t.repeat as TaskRepeat) : "NONE";
+  const title = t.title || "To-do";
+  if (repeat === "NONE") return [one("TASK", t.id, "TASK", `on-${t.start_date}`, title, t.start_date)];
+  const from = addedOn(t) < t.start_date ? t.start_date : addedOn(t);
+  if (repeat === "WEEKLY") {
+    const until = addDays(today, WEEKLY_HORIZON_DAYS);
+    const out: DueSpec[] = [];
+    for (let n = 0; n < 5000; n++) {
+      const d = addDays(t.start_date, n * 7);
+      if (d > until) break;
+      if (d >= from) out.push(one("TASK", t.id, "TASK", `wk-${n}`, title, d));
+    }
+    return out;
+  }
+  return occurrences({ type: repeat }, t.start_date, horizonEnd(today))
+    .filter((o) => o.date >= from)
+    .map((o) => one("TASK", t.id, "TASK", o.cycleKey, title, o.date));
 }

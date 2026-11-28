@@ -57,7 +57,7 @@ export interface TimelineItem extends DueItemDTO {
   daysLeft: number;
   urgency: Urgency;
   /** Obligation type, "DOCUMENT" for vault expiries, "PURCHASE" for warranty/return/service, "MEMO". */
-  sourceKind: ObligationType | "DOCUMENT" | "PURCHASE" | "MEMO";
+  sourceKind: ObligationType | "DOCUMENT" | "PURCHASE" | "MEMO" | "TASK";
   snoozed: boolean;
 }
 
@@ -71,6 +71,8 @@ function sourceKindOf(dto: DueItemDTO, obligations: Map<string, StoredRow>): Tim
       return "PURCHASE";
     case "MEMO":
       return "MEMO";
+    case "TASK":
+      return "TASK";
     default:
       return (obligations.get(dto.sourceId)?.type as ObligationType) ?? "CUSTOM";
   }
@@ -94,6 +96,12 @@ function purchaseContext(item: DueItemDTO, t: Record<string, StoredRow[]>) {
     claimedAt: it.claimed_at,
     returnDeadline: it.return_deadline,
   };
+}
+
+function taskContext(item: DueItemDTO, tasks: StoredRow[]) {
+  if (item.sourceType !== "TASK") return null;
+  const k = tasks.find((x) => x.id === item.sourceId);
+  return k ? { id: k.id, title: k.title, notes: k.notes, repeat: k.repeat || "NONE", startDate: k.start_date } : null;
 }
 
 function memoContext(item: DueItemDTO, memos: StoredRow[]) {
@@ -290,7 +298,7 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
 
     /** One item with everything needed to act on it: source, previous cycle, payments (the renewal view). */
     async getDue(id: string) {
-      const t = await store.batchList([D, O, P, "vault_records", "attachments", "purchase_items", "invoices", "memos"]);
+      const t = await store.batchList([D, O, P, "vault_records", "attachments", "purchase_items", "invoices", "memos", "tasks"]);
       const row = t[D].find((d) => d.id === id);
       if (!row) throw new NotFoundError(D, id);
       const obligations = new Map(t[O].map((o) => [o.id, o]));
@@ -309,6 +317,7 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
         previous: previous ? toDueDTO(previous) : null,
         purchase: purchaseContext(item, t),
         memo: memoContext(item, t.memos),
+        task: taskContext(item, t.tasks),
         recentPayments: obligation
           ? t[P]
               .filter((p) => p.obligation_id === obligation.id)

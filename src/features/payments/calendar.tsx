@@ -1,11 +1,12 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatIsoDate, todayIso } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { addDays, daysInMonth, parseIso, shiftMonth, toIso } from "@/server/reminders/dates";
+import { TaskDialog } from "@/features/tasks/task-dialog";
 import { useDueRange, type TimelineItem } from "./api";
 import { DueRow } from "./due-row";
 
@@ -33,6 +34,7 @@ export function CalendarView() {
   const t = parseIso(today);
   const [ym, setYm] = useState({ y: t.y, m: t.m });
   const [selected, setSelected] = useState<string>(today);
+  const [adding, setAdding] = useState(false);
   const days = useMemo(() => gridFor(ym.y, ym.m), [ym]);
   const { data, isLoading } = useDueRange(days[0], days[days.length - 1]);
 
@@ -138,9 +140,15 @@ export function CalendarView() {
       </div>
 
       <section aria-labelledby="day-heading">
-        <h2 id="day-heading" className="mb-1 text-sm font-medium">
-          {formatIsoDate(selected)}
-        </h2>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h2 id="day-heading" className="text-sm font-medium">
+            {formatIsoDate(selected)}
+          </h2>
+          <Button variant="outline" size="sm" className="h-9" onClick={() => setAdding(true)}>
+            <Plus />
+            Add to-do
+          </Button>
+        </div>
         {selectedItems.length ? (
           <ul className="divide-y">
             {selectedItems.map((i) => (
@@ -151,6 +159,7 @@ export function CalendarView() {
           <p className="text-muted-foreground text-sm">Nothing due on this day.</p>
         )}
       </section>
+      <TaskDialog open={adding} onOpenChange={setAdding} defaultDate={selected} key={selected} />
     </div>
   );
 }

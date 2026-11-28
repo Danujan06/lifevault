@@ -1,7 +1,7 @@
-import { FileText, ShieldCheck, StickyNote, Undo2, Wrench, type LucideIcon } from "lucide-react";
+import { FileText, ListTodo, ShieldCheck, StickyNote, Undo2, Wrench, type LucideIcon } from "lucide-react";
 import { OBLIGATION_META, type ObligationType } from "./payment-meta";
 
-type SourceKind = ObligationType | "DOCUMENT" | "PURCHASE" | "MEMO";
+type SourceKind = ObligationType | "DOCUMENT" | "PURCHASE" | "MEMO" | "TASK";
 
 /** Icon and label for a timeline item, from what produced it. */
 export function timelineMeta(item: { sourceKind: SourceKind; kind: string }): { icon: LucideIcon; label: string } {
@@ -10,6 +10,8 @@ export function timelineMeta(item: { sourceKind: SourceKind; kind: string }): { 
       return { icon: FileText, label: "Document expiry" };
     case "MEMO":
       return { icon: StickyNote, label: "Memo" };
+    case "TASK":
+      return { icon: ListTodo, label: "To-do" };
     case "PURCHASE":
       if (item.kind === "RETURN_CLOSE") return { icon: Undo2, label: "Return window" };
       if (item.kind === "SERVICE") return { icon: Wrench, label: "Service" };

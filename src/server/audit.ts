@@ -49,7 +49,10 @@ export type AuditAction =
   | "cron.daily"
   | "cron.denied"
   | "backup.weekly"
-  | "backup.failed";
+  | "backup.failed"
+  | "task.create"
+  | "task.update"
+  | "task.delete";
 
 export interface AuditContext {
   ip?: string;

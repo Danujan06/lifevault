@@ -7,7 +7,7 @@ import { getStore } from "@/server/store";
 
 const query = z.object({
   q: z.string().trim().max(100).default(""),
-  module: z.enum(["vault", "payments", "purchases", "memos"]).optional(),
+  module: z.enum(["vault", "payments", "purchases", "memos", "todos"]).optional(),
 });
 
 /** GET /api/search?q=monitor[&module=purchases] -> matches across modules (never secret values). */

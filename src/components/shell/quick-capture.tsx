@@ -1,6 +1,6 @@
 "use client";
 
-import { CreditCard, FileText, ShoppingBag, StickyNote } from "lucide-react";
+import { CreditCard, FileText, ListTodo, ShoppingBag, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
@@ -9,6 +9,7 @@ const OPTIONS = [
   { label: "Payment", hint: "Bill, loan, card, renewal", icon: CreditCard, href: "/payments/new" },
   { label: "Purchase", hint: "Receipt and warranty", icon: ShoppingBag, href: "/purchases/new" },
   { label: "Memo", hint: "Anything else, with a date", icon: StickyNote, href: "/memos/new" },
+  { label: "To-do", hint: "One-off or repeating reminder", icon: ListTodo, href: "/todos?new=1" },
 ];
 
 /** Quick Capture: pick what you're adding; each form starts with the photo/PDF. */

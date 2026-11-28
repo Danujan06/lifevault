@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CreditCard, FileText, KeyRound, Loader2, Search, Settings, ShoppingBag, StickyNote, type LucideIcon } from "lucide-react";
+import { CalendarDays, CreditCard, FileText, KeyRound, ListTodo, Loader2, Search, Settings, ShoppingBag, StickyNote, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface Hit {
-  module: "vault" | "payments" | "purchases" | "memos";
+  module: "vault" | "payments" | "purchases" | "memos" | "todos";
   id: string;
   title: string;
   subtitle: string;
@@ -30,6 +30,7 @@ const MODULE: Record<Hit["module"], { label: string; icon: LucideIcon }> = {
   payments: { label: "Payments", icon: CreditCard },
   purchases: { label: "Purchases", icon: ShoppingBag },
   memos: { label: "Memos", icon: StickyNote },
+  todos: { label: "To-dos", icon: ListTodo },
 };
 
 const ACTIONS: Entry[] = [
@@ -37,6 +38,7 @@ const ACTIONS: Entry[] = [
   { key: "new-pay", label: "New payment", href: "/payments/new", icon: CreditCard, group: "Add" },
   { key: "new-buy", label: "New purchase", href: "/purchases/new", icon: ShoppingBag, group: "Add" },
   { key: "new-memo", label: "New memo", href: "/memos/new", icon: StickyNote, group: "Add" },
+  { key: "new-todo", label: "New to-do", href: "/todos?new=1", icon: ListTodo, group: "Add" },
   { key: "go-cal", label: "Calendar", href: "/calendar", icon: CalendarDays, group: "Go to" },
   { key: "go-set", label: "Settings", href: "/settings", icon: Settings, group: "Go to" },
 ];
