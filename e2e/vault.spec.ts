@@ -214,3 +214,14 @@ test("a secure number can have a custom label", async ({ page }) => {
   await page.getByRole("button", { name: "Show Blood group" }).click();
   await expect(page.getByTestId("secure-field")).toContainText("O+ positive");
 });
+
+test("saving just a code: no title needed, the record is named after its label", async ({ page }) => {
+  await signInWithPin(page);
+  await goto(page, "/vault/new");
+  await pickLabel(page, "Field 1 label", "OSA Mailer");
+  await page.getByLabel("Field 1 value").fill("fckp eaky itzy zels");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(/\/vault\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("OSA Mailer");
+  await expect(page.getByTestId("secure-field")).toContainText("OSA Mailer");
+});

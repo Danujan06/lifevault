@@ -12,9 +12,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiRequestError } from "@/lib/api";
+import { linkHost } from "@/lib/link";
 import { CATEGORIES, CATEGORY_META, type Category } from "@/lib/vault-meta";
 import { errorMessage, vaultKeys, withConfirmation, type VaultRecordDTO } from "./api";
-import { DropZone, FilePickers, useUploader } from "./attachments";
+import { DropZone, FilePickers, usePendingLinks, useUploader } from "./attachments";
 import { useWarningConfirm } from "./dialogs";
 import { LabelPicker } from "./label-picker";
 
@@ -32,6 +33,7 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
   const { confirm, element: confirmDialog } = useWarningConfirm();
   const { upload, dialog: storageDialog } = useUploader(null);
   const [files, setFiles] = useState<File[]>([]);
+  const pendingLinks = usePendingLinks("vault_record");
   const [fieldRows, setFieldRows] = useState<number[]>(mode === "create" ? [0] : []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,9 +78,20 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
       }))
       .map((x, idx) => ({ ...x, row: fieldRows[idx] }));
 
+    // No title? Name it after what's being saved: the first secure number's label ("OSA Mailer"),
+    // else the first file or link. Saving a code shouldn't need a second, made-up name.
+    if (!recordBody.title && mode === "create") {
+      const link = pendingLinks.links[0];
+      recordBody.title = (
+        fields.find((x) => x.label && x.value)?.label ||
+        files[0]?.name.replace(/\.[^.]+$/, "") ||
+        (link ? link.title || linkHost(link.url) : "")
+      ).slice(0, 120);
+    }
+
     // Validate before sending, so every problem is shown next to its field.
     const found: Record<string, string> = {};
-    if (!recordBody.title) found.title = "Enter a title";
+    if (!recordBody.title) found.title = mode === "create" ? "Enter a title, or add a secure number, file or link below" : "Enter a title";
     if (recordBody.issueDate && recordBody.expiryDate && recordBody.expiryDate < recordBody.issueDate) {
       found.expiryDate = "Expiry date is before the issue date";
     }
@@ -111,6 +124,7 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
         );
         if (!res) return;
         if (files.length) await upload(files, res.record.id);
+        if (pendingLinks.links.length) await pendingLinks.saveAll(res.record.id, confirm);
         await qc.invalidateQueries({ queryKey: vaultKeys.all });
         toast.success("Saved to your vault");
         router.push(`/vault/${res.record.id}`);
@@ -165,7 +179,8 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
                   ))}
                 </ul>
               )}
-              <FilePickers onFiles={(fs) => setFiles((cur) => [...cur, ...fs])} />
+              {pendingLinks.chips}
+              <FilePickers onFiles={(fs) => setFiles((cur) => [...cur, ...fs])} onLink={pendingLinks.add} />
             </DropZone>
           </CardContent>
         </Card>
@@ -187,12 +202,12 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
           <div className="space-y-2">
             <Label htmlFor="title">
               Title
-              <RequiredMark />
+              {mode === "edit" && <RequiredMark />}
             </Label>
             <Input
               id="title"
               name="title"
-              aria-required="true"
+              aria-required={mode === "edit"}
               maxLength={120}
               defaultValue={record?.title}
               placeholder="e.g. Driving licence"
@@ -201,6 +216,9 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
               {...inv("title")}
             />
             <FieldError id="title-error" message={errors.title} />
+            {mode === "create" && !errors.title && (
+              <p className="text-muted-foreground text-xs">Optional: leave blank to use the first secure number&apos;s label (or the file name).</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="issuer">Issuer / provider</Label>
@@ -340,6 +358,7 @@ export function RecordForm({ mode, record, defaultCategory }: Props) {
       </div>
       {confirmDialog}
       {storageDialog}
+      {pendingLinks.dialog}
     </form>
   );
 }
