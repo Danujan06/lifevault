@@ -14,6 +14,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { api, ApiRequestError } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { CalendarFeedCard } from "@/features/notifications/calendar-feed-card";
+import { NotificationsCard } from "@/features/notifications/notifications-card";
 
 interface Props {
   email: string;
@@ -27,6 +29,8 @@ export function SettingsClient({ email, storeKind, idleMinutes, timezone, curren
   const pathname = usePathname();
   return (
     <div className="space-y-4">
+      <NotificationsCard />
+      <CalendarFeedCard />
       <AppearanceCard />
       <PinCard idleMinutes={idleMinutes} />
       <Card>
@@ -198,7 +202,7 @@ function InstallCard() {
           {info.standalone
             ? "You're using the installed app."
             : info.ios
-              ? "In Safari, tap Share, then Add to Home Screen. Notifications (Phase 5) only work from the Home Screen app."
+              ? "In Safari, tap Share, then Add to Home Screen. Notifications only work from the Home Screen app."
               : "In Edge or Chrome, use the install icon in the address bar (or menu → Apps → Install LifeVault)."}
         </CardDescription>
       </CardHeader>

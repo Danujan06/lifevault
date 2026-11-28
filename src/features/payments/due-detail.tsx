@@ -129,6 +129,7 @@ function DueDetailView({ data, payOpen, setPayOpen }: { data: DueDetailData; pay
         </Card>
       )}
 
+      {document && <DocumentFiles documentId={document.id} renewal={item.kind === "EXPIRY" || obligation?.type === "INSURANCE" || obligation?.type === "RENEWAL"} />}
       {purchase && <PurchaseContext purchase={purchase} />}
       {memo && (
         <Card>
@@ -264,6 +265,25 @@ function PurchaseContext({ purchase }: { purchase: NonNullable<DueDetailData["pu
           <p className="text-muted-foreground mb-2 text-xs">Receipt</p>
           <AttachmentGrid ownerId={purchase.invoiceId} ownerType="invoice" attachments={data ?? []} />
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Renewal view: last year's policy right here, and the place to drop the new one. */
+function DocumentFiles({ documentId, renewal }: { documentId: string; renewal: boolean }) {
+  const { data } = useQuery({
+    queryKey: ["vault", "files", documentId],
+    queryFn: () => api<{ attachments: AttachmentDTO[] }>(`/api/attachments?ownerType=vault_record&ownerId=${documentId}`).then((r) => r.attachments),
+  });
+  return (
+    <Card data-testid="document-files">
+      <CardHeader>
+        <CardTitle className="text-base">{renewal ? "Policy and documents" : "Document files"}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {renewal && <p className="text-muted-foreground text-xs">Renewed? Add the new policy or licence here; older files stay for reference.</p>}
+        <AttachmentGrid ownerId={documentId} attachments={data ?? []} emptyText="No files on the linked document yet." />
       </CardContent>
     </Card>
   );
