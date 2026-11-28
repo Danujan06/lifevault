@@ -2,6 +2,16 @@
 
 Reviewed at the end of every phase against the OWASP Top 10 (2021). ✅ done · ⏳ later phase · ➖ not applicable.
 
+## To-dos and optional file encryption — reviewed 28/11/2026
+
+| OWASP | Check | Status | Notes |
+|---|---|---|---|
+| A01 Access control | `/api/tasks` routes call `requireApi` | ✅ | e2e: a locked session gets 423. |
+| A02 Crypto | **Changed by request:** files can be stored unencrypted ("Readable in Google Drive"). The choice is explicit on every upload, encrypted is the API default, and the UI says that anyone who gets into the Google account can see readable files | ⚠️ accepted | Secret values in the sheet (secure numbers, secure notes, memo secure text) remain encrypted. Earlier files keep their encryption. |
+| A03 Injection | Readable files: type sniffed on upload and again on download, served with the same CSP/`nosniff`/`Content-Disposition` rules; Drive names sanitised | ✅ | Unit test: a file swapped in Drive for HTML is refused. |
+| A04 Insecure design | Photos lose EXIF/GPS whether encrypted or not; card-number guard on to-do titles and notes | ✅ | Unit-tested. |
+| A09 Logging | Audit: task create/update/delete; attachment uploads record "encrypted" or "readable" | ✅ | |
+
 ## Phase 5 (Notifications, calendar feed, search, backup) — reviewed 28/11/2026
 
 | OWASP | Check | Status | Notes |

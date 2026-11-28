@@ -16,7 +16,9 @@ LifeVault is a web app (PWA). On iPhone it runs in Safari or, better, as a Home 
 - **Copying numbers (Phase 2):** copied values stay on the clipboard until you copy something else; iOS doesn't let web apps clear it later.
 - **Notifications:** only work in the Home Screen app (iOS 16.4 or later). Open the Home Screen app → ☰ → Settings → **Enable notifications** → Allow, then **Send test notification**. One summary arrives each morning around 08:00. Plain Safari tabs can't receive web push; Settings shows the Add to Home Screen steps instead.
 - **Calendar:** Settings → Calendar feed → **Create calendar link** → **Add to iPhone / Mac Calendar** subscribes iPhone Calendar to your due dates, with alarms. Keep the link private; create a new one (or turn it off) if it leaks.
-- **Search:** the magnifier in the top bar searches documents, payments, purchases and memos.
+- **Search:** the magnifier in the top bar searches documents, payments, purchases, memos and to-dos.
+- **To-dos:** in Calendar, tap a day → **Add to-do** (one-off or repeating). They show on Home and in the morning notification. All of them: ☰ → To-dos.
+- **Uploads:** every photo or PDF asks *Encrypted* (Drive shows a .bin) or *Readable in Google Drive* (a normal file you can open in the Drive app).
 
 ## Testing during development
 

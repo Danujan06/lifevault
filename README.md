@@ -56,6 +56,6 @@ docs/               design and how-to guides
 
 ## Security in one paragraph
 
-Only `LV_ALLOWED_EMAIL` can sign in (Google handles passwords and 2FA). Sessions are signed HttpOnly cookies; a separate short-lived "unlock" cookie enforces the PIN lock on the server, and every data API returns `423 Locked` without it. Five wrong PINs revoke every session. Secret values are encrypted with AES-256-GCM before they reach the spreadsheet; the key lives only in environment variables. Nothing from `/api` is ever cached on the device. See [docs/security-checklist.md](docs/security-checklist.md).
+Only `LV_ALLOWED_EMAIL` can sign in (Google handles passwords and 2FA). Sessions are signed HttpOnly cookies; a separate short-lived "unlock" cookie enforces the PIN lock on the server, and every data API returns `423 Locked` without it. Five wrong PINs revoke every session. Secret values are encrypted with AES-256-GCM before they reach the spreadsheet; the key lives only in environment variables. Files are encrypted too unless you choose "Readable in Google Drive" when uploading. Nothing from `/api` is ever cached on the device. See [docs/security-checklist.md](docs/security-checklist.md).
 
 **Back up `LV_MASTER_KEYS` in a password manager. Without it, encrypted data can't be recovered.**
