@@ -121,7 +121,7 @@ export function AppShell({ children, idleMinutes, awaySeconds }: { children: Rea
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone top bar: back button on inner pages; brand + menu on top-level pages */}
-        <header className="glass pt-safe sticky top-0 z-30 border-b md:hidden">
+        <header className="glass pt-safe sticky top-0 z-30 border-b !border-border before:hidden md:hidden">
           <div className="flex h-12 items-center justify-between gap-2 pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))]">
             {back ? (
               <Link

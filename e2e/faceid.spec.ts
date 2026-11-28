@@ -10,7 +10,7 @@ test.beforeEach(async ({ request, baseURL }) => {
   await resetStore(request, baseURL!);
 });
 
-test("Face ID: add it in Settings, then one tap on the lock screen unlocks", async ({ page, context }) => {
+test("Face ID: add it in Settings, then the lock screen asks for it by itself", async ({ page, context }) => {
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator", {
@@ -26,12 +26,34 @@ test("Face ID: add it in Settings, then one tap on the lock screen unlocks", asy
   await card.getByTestId("faceid-confirm").click();
   await expect(card).toContainText("This device");
 
+  // The lock screen asks for Face ID by itself (on iPhone: Apple's "Use Passkey" sheet, one tap).
   await lock(page);
-  // Nothing is asked automatically (that is what made iOS show its passkey sheet); the big
-  // Face ID button does it in one tap.
+  await expect(page).toHaveURL(/\/settings$/);
+});
+
+test("Face ID: if the automatic prompt is dismissed, the button asks again", async ({ page, context }) => {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  await signInWithPin(page);
+  await page.goto("/settings");
+  const card = page.getByTestId("faceid-card");
+  await card.getByRole("button", { name: /Turn on/ }).click();
+  await card.getByLabel("Confirm with your PIN").fill(PIN);
+  await card.getByRole("button", { name: "Continue" }).click();
+  await card.getByTestId("faceid-confirm").click();
+  await expect(card).toContainText("This device");
+
+  // Like a failed or dismissed Face ID: the automatic attempt doesn't verify, the screen stays.
+  await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
+  await lock(page);
   const faceId = page.getByTestId("faceid-unlock");
   await expect(faceId).toBeVisible();
   await expect(page.getByRole("button", { name: "Unlock with PIN" })).toBeVisible();
+
+  await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
   await faceId.click();
   await expect(page).toHaveURL(/\/settings$/);
 });

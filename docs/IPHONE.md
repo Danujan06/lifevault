@@ -12,7 +12,7 @@ LifeVault is a web app (PWA). On iPhone it runs in Safari or, better, as a Home 
 ## What to expect
 
 - **Locking:** by default the app locks after 5 minutes without use, and when you come back to it after more than 30 seconds in the app switcher or background. Change both in Settings → **Auto-lock** (phones and computers are set separately). Unlock with your PIN or Face ID. Five wrong PINs sign you out completely.
-- **Face ID:** Settings → **Unlock with Face ID** → enter your PIN → **Use Face ID now**. After that, tap **Unlock with Face ID** on the lock screen: one tap goes straight to the scan. The PIN still works if Face ID fails. Remove a phone in the same card.
+- **Face ID:** Settings → **Unlock with Face ID** → enter your PIN → **Use Face ID now**. After that, the lock screen opens Apple's passkey sheet by itself: tap **Use Passkey** and Face ID runs. (iPhone always shows that sheet for websites; only App Store apps can skip it.) Closed it by mistake? Tap **Unlock with Face ID**. The PIN still works if Face ID fails. Remove a phone in the same card.
 - **Offline:** nothing is stored on the phone. Without a connection you'll see an "You're offline" screen.
 - **Copying numbers (Phase 2):** copied values stay on the clipboard until you copy something else; iOS doesn't let web apps clear it later.
 - **Notifications:** only work in the Home Screen app (iOS 16.4 or later). Open the Home Screen app → ☰ → Settings → **Enable notifications** → Allow, then **Send test notification**. One summary arrives each morning around 08:00. Plain Safari tabs can't receive web push; Settings shows the Add to Home Screen steps instead.

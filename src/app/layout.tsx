@@ -11,10 +11,10 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false, email: false, address: false },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png?v=5", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon.svg?v=5", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png?v=6", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon.svg?v=6", type: "image/svg+xml" },
     ],
-    apple: [{ url: "/icons/apple-touch-icon.png?v=5", sizes: "180x180" }],
+    apple: [{ url: "/icons/apple-touch-icon.png?v=6", sizes: "180x180" }],
   },
   robots: { index: false, follow: false },
 };

@@ -60,21 +60,26 @@
   --brand-foreground: #03141c;
   --background: oklch(0.975 0.008 230);
   --foreground: oklch(0.17 0.02 240);
-  --card: oklch(1 0 0 / 62%);
+  --card: oklch(1 0 0 / 42%);
   --card-foreground: oklch(0.17 0.02 240);
   --popover: oklch(1 0 0 / 80%);
   --popover-foreground: oklch(0.17 0.02 240);
   --primary: oklch(0.53 0.13 230);
   --primary-foreground: oklch(0.99 0 0);
   /* Glass */
-  --glass: oklch(1 0 0 / 55%);
-  --glass-strong: oklch(1 0 0 / 80%);
-  --glass-border: oklch(1 0 0 / 70%);
-  --glass-edge: oklch(0.17 0.02 240 / 8%);
-  --glass-highlight: oklch(1 0 0 / 90%);
-  --glass-shadow: 0 8px 32px oklch(0.35 0.08 230 / 12%);
-  --ambient-1: oklch(0.86 0.13 215 / 45%);
-  --ambient-2: oklch(0.8 0.1 270 / 30%);
+  --glass: oklch(1 0 0 / 36%);
+  --glass-strong: oklch(1 0 0 / 68%);
+  --glass-border: transparent;
+  --glass-rim-1: oklch(1 0 0 / 95%);
+  --glass-rim-2: oklch(1 0 0 / 30%);
+  --glass-rim-3: oklch(0.17 0.02 240 / 6%);
+  --glass-rim-4: oklch(1 0 0 / 75%);
+  --glass-highlight: oklch(1 0 0 / 85%);
+  --glass-lowlight: oklch(1 0 0 / 30%);
+  --glass-shadow: 0 10px 36px oklch(0.3 0.08 240 / 14%), 0 1px 2px oklch(0 0 0 / 5%);
+  --ambient-1: oklch(0.84 0.14 215 / 60%);
+  --ambient-2: oklch(0.75 0.13 275 / 42%);
+  --ambient-3: oklch(0.85 0.1 175 / 40%);
   --success: oklch(0.55 0.13 150);
   --warning: #f59e0b;
   --secondary: oklch(0.95 0.01 230 / 70%);
@@ -105,20 +110,25 @@
 .dark {
   --background: oklch(0.14 0.02 240);
   --foreground: oklch(0.97 0.005 230);
-  --card: oklch(1 0 0 / 6%);
+  --card: oklch(1 0 0 / 7%);
   --card-foreground: oklch(0.97 0.005 230);
   --popover: oklch(0.2 0.02 240 / 82%);
   --popover-foreground: oklch(0.97 0.005 230);
   --primary: #04d9ff;
   --primary-foreground: #03141c;
-  --glass: oklch(0.22 0.02 240 / 45%);
-  --glass-strong: oklch(0.2 0.02 240 / 80%);
-  --glass-border: oklch(1 0 0 / 12%);
-  --glass-edge: oklch(1 0 0 / 6%);
-  --glass-highlight: oklch(1 0 0 / 14%);
-  --glass-shadow: 0 8px 32px oklch(0 0 0 / 45%);
-  --ambient-1: oklch(0.6 0.14 220 / 28%);
-  --ambient-2: oklch(0.45 0.14 275 / 22%);
+  --glass: oklch(0.3 0.02 240 / 32%);
+  --glass-strong: oklch(0.22 0.02 240 / 72%);
+  --glass-border: transparent;
+  --glass-rim-1: oklch(1 0 0 / 45%);
+  --glass-rim-2: oklch(1 0 0 / 10%);
+  --glass-rim-3: oklch(1 0 0 / 4%);
+  --glass-rim-4: oklch(1 0 0 / 28%);
+  --glass-highlight: oklch(1 0 0 / 18%);
+  --glass-lowlight: oklch(1 0 0 / 5%);
+  --glass-shadow: 0 10px 36px oklch(0 0 0 / 50%), 0 1px 2px oklch(0 0 0 / 30%);
+  --ambient-1: oklch(0.62 0.15 220 / 40%);
+  --ambient-2: oklch(0.5 0.16 275 / 32%);
+  --ambient-3: oklch(0.55 0.11 180 / 24%);
   --success: oklch(0.7 0.14 150);
   --warning: #fbbf24;
   --secondary: oklch(1 0 0 / 8%);
@@ -167,9 +177,10 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(40rem 32rem at 85% -5%, var(--ambient-1), transparent 70%),
-      radial-gradient(36rem 30rem at -10% 35%, var(--ambient-2), transparent 70%),
-      radial-gradient(34rem 28rem at 70% 110%, var(--ambient-1), transparent 70%);
+      radial-gradient(38rem 30rem at 88% -6%, var(--ambient-1), transparent 68%),
+      radial-gradient(34rem 30rem at -12% 30%, var(--ambient-2), transparent 68%),
+      radial-gradient(30rem 26rem at 55% 62%, var(--ambient-3), transparent 70%),
+      radial-gradient(34rem 28rem at 92% 108%, var(--ambient-1), transparent 70%);
   }
   /* iOS Safari zooms into inputs smaller than 16px; keep form controls at 16px on touch screens. */
   @media (pointer: coarse) {
@@ -194,45 +205,86 @@
   padding-right: env(safe-area-inset-right);
 }
 
-/* iPhone-style glass: translucent fill, background blur and saturation, a hairline edge with a
-   bright top highlight, and a soft shadow. */
+/*
+ * iPhone-style glass: a see-through fill with a strong blur and boosted colour, a light-catching
+ * rim (bright at the top-left, fading round the edge, drawn by ::before as a masked 1px ring),
+ * soft inner highlights, and a floating shadow. The rim needs a positioned box: fixed/sticky bars
+ * already are; cards set relative.
+ */
 @utility glass {
   background-color: var(--glass);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(200%);
+  backdrop-filter: blur(30px) saturate(200%);
   border-color: var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
-    inset 0 0 0 1px var(--glass-edge),
+    inset 0 -1px 0 var(--glass-lowlight),
     var(--glass-shadow);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(150deg, var(--glass-rim-1), var(--glass-rim-2) 35%, var(--glass-rim-3) 60%, var(--glass-rim-4));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
 }
 /* Dialogs and sheets: more opaque so text over busy content stays readable. */
 @utility glass-strong {
   background-color: var(--glass-strong);
-  -webkit-backdrop-filter: blur(32px) saturate(180%);
-  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  backdrop-filter: blur(40px) saturate(200%);
   border-color: var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
-    inset 0 0 0 1px var(--glass-edge),
+    inset 0 -1px 0 var(--glass-lowlight),
     var(--glass-shadow);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(150deg, var(--glass-rim-1), var(--glass-rim-2) 35%, var(--glass-rim-3) 60%, var(--glass-rim-4));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
 }
-/* Cards: a lighter blur (there are many on one page). */
+/* Cards: the same glass with a slightly lighter blur (there are many on one page). */
 @utility glass-card {
+  position: relative;
   background-color: var(--card);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
   border-color: var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-highlight),
-    inset 0 0 0 1px var(--glass-edge),
-    0 2px 12px oklch(0 0 0 / 6%);
+    inset 0 -1px 0 var(--glass-lowlight),
+    0 6px 24px oklch(0.3 0.06 240 / 10%);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(150deg, var(--glass-rim-1), var(--glass-rim-2) 35%, var(--glass-rim-3) 60%, var(--glass-rim-4));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
 }
-/* The neon glow on primary actions. */
+/* A soft neon halo on primary actions (kept subtle). */
 @utility glow {
   box-shadow:
-    0 0 0 1px oklch(0.82 0.14 215 / 40%),
-    0 4px 20px oklch(0.82 0.14 215 / 45%);
+    0 0 0 1px oklch(0.82 0.14 215 / 22%),
+    0 2px 10px oklch(0.82 0.14 215 / 22%);
 }
 
 /* People who ask the system for less transparency get solid surfaces. */
@@ -253,5 +305,17 @@
   }
   body::before {
     display: none;
+  }
+  :root {
+    --glass-rim-1: oklch(0.17 0.02 240 / 12%);
+    --glass-rim-2: oklch(0.17 0.02 240 / 12%);
+    --glass-rim-3: oklch(0.17 0.02 240 / 12%);
+    --glass-rim-4: oklch(0.17 0.02 240 / 12%);
+  }
+  .dark {
+    --glass-rim-1: oklch(1 0 0 / 12%);
+    --glass-rim-2: oklch(1 0 0 / 12%);
+    --glass-rim-3: oklch(1 0 0 / 12%);
+    --glass-rim-4: oklch(1 0 0 / 12%);
   }
 }

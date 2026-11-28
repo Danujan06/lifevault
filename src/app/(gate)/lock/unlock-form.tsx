@@ -18,13 +18,14 @@ export function UnlockForm({ next, email, faceId }: { next: string; email: strin
   // Face ID is offered only on the device it was added on (and only if the server still has it).
   const [bio, setBio] = useState<string | null>(null);
   /**
-   * The challenge, fetched as soon as the lock screen opens. iOS only goes straight to the Face ID
-   * scan when the request comes directly from a tap; asked any other way (on page load, or after
-   * waiting for the network) it shows a "Sign in with your passkey?" sheet first. So nothing is
-   * asked automatically, and the tap uses this ready challenge with no waiting in between.
+   * The challenge, fetched as soon as the lock screen opens. On iPhone a website can't skip
+   * Apple's "Use Passkey" confirmation sheet (only App Store apps get a bare Face ID prompt), so
+   * the sheet is opened straight away: one tap on "Use Passkey" and Face ID runs. If it's
+   * dismissed, the button below asks again, using a ready challenge so nothing waits.
    */
   const challenge = useRef<AuthOptions | null>(null);
   const pending = useRef<Promise<AuthOptions> | null>(null);
+  const autoTried = useRef(false);
 
   function fetchChallenge() {
     challenge.current = null;
@@ -40,7 +41,7 @@ export function UnlockForm({ next, email, faceId }: { next: string; email: strin
     );
   }
 
-  async function faceIdUnlock() {
+  async function faceIdUnlock(auto = false) {
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -58,7 +59,8 @@ export function UnlockForm({ next, email, faceId }: { next: string; email: strin
       }
       // Cancelled: quietly stay on the lock screen. Anything else: say so and offer the PIN.
       const cancelled = err instanceof Error && (err.name === "NotAllowedError" || err.name === "AbortError");
-      if (!cancelled) setError(`${biometricName()} didn't work. Try again or enter your PIN.`);
+      // (An automatic attempt the browser refused or the user dismissed stays silent.)
+      if (!cancelled && !auto) setError(`${biometricName()} didn't work. Try again or enter your PIN.`);
       if (err instanceof ApiRequestError && err.code === "NOT_FOUND") {
         forgetDevicePasskey();
         setBio(null);
@@ -76,6 +78,11 @@ export function UnlockForm({ next, email, faceId }: { next: string; email: strin
     if (faceId && hasDevicePasskey()) {
       setBio(biometricName());
       fetchChallenge();
+      // Open the passkey sheet right away, once, while the app is on screen.
+      if (!autoTried.current && document.visibilityState === "visible") {
+        autoTried.current = true;
+        void faceIdUnlock(true);
+      }
     } else {
       if (!faceId) forgetDevicePasskey();
       inputRef.current?.focus();
