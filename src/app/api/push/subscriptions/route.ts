@@ -25,7 +25,11 @@ export const POST = route(async (req: NextRequest) => {
   await requireApi(req);
   const b = subscribeBody.parse(await readJson(req));
   const device = await (await notifications(appOrigin(req))).subscribe({ endpoint: b.endpoint, p256dh: b.keys.p256dh, auth: b.keys.auth, label: b.deviceLabel });
-  await audit("push.subscribe", auditContextFrom(req), { entityType: "push_subscription", entityId: device.id, detail: device.service });
+  await audit("push.subscribe", auditContextFrom(req), {
+    entityType: "push_subscription",
+    entityId: device.id,
+    detail: `${device.service}${device.replaced ? ` replaced=${device.replaced}` : ""}`,
+  });
   return NextResponse.json({ device }, { status: 201 });
 });
 

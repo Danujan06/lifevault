@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { materialise } from "@/server/reminders/materialise";
 import type { Store, StoredRow } from "@/server/store/types";
 import { digestMessage, selectDigest, type DigestItem } from "./digest";
@@ -15,6 +16,21 @@ export interface DeviceDTO {
   createdAt: string;
   /** Push service host only (e.g. "web.push.apple.com"), never the full endpoint. */
   service: string;
+  /** Short SHA-256 of the endpoint, so a browser can recognise its own row without the endpoint leaving the server. */
+  fingerprint: string;
+}
+
+/** Same algorithm as the browser side (features/notifications/push-sync.ts). */
+export function endpointFingerprint(endpoint: string): string {
+  return createHash("sha256").update(endpoint).digest("hex").slice(0, 16);
+}
+
+function hostOf(endpoint: string): string {
+  try {
+    return new URL(endpoint).hostname;
+  } catch {
+    return "";
+  }
 }
 
 export interface DailyResult {
@@ -34,13 +50,14 @@ export interface NotificationsDeps {
 
 export function createNotificationsService({ store, sender, today, minimal }: NotificationsDeps) {
   function toDevice(r: StoredRow): DeviceDTO {
-    let service = "";
-    try {
-      service = new URL(r.endpoint).hostname;
-    } catch {
-      /* keep blank */
-    }
-    return { id: r.id, label: r.device_label, lastSuccessAt: r.last_success_at, createdAt: r.created_at, service };
+    return {
+      id: r.id,
+      label: r.device_label,
+      lastSuccessAt: r.last_success_at,
+      createdAt: r.created_at,
+      service: hostOf(r.endpoint),
+      fingerprint: endpointFingerprint(r.endpoint),
+    };
   }
 
   /** Sends one payload to every device; prunes dead subscriptions. */
@@ -91,14 +108,25 @@ export function createNotificationsService({ store, sender, today, minimal }: No
       return (await store.list(SUBS)).map(toDevice).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
 
-    /** Saves (or refreshes) this browser's subscription. Same endpoint = same device. */
-    async subscribe(input: { endpoint: string; p256dh: string; auth: string; label: string }): Promise<DeviceDTO> {
+    /**
+     * Saves (or refreshes) this browser's subscription. Same endpoint = same device.
+     * A NEW endpoint with the same device label on the same push service replaces the old row:
+     * on iPhone, removing and re-adding the Home Screen app creates a new subscription, and
+     * Apple keeps accepting (but never showing) pushes for the old one, so it would otherwise
+     * look "sent" forever. One user, so two devices with an identical label is unlikely; if it
+     * happens, the other device re-registers itself the next time it opens the app.
+     */
+    async subscribe(input: { endpoint: string; p256dh: string; auth: string; label: string }): Promise<DeviceDTO & { replaced: number }> {
       if (!isPushEndpoint(input.endpoint)) throw new Error("Not a browser push service");
-      const existing = (await store.list(SUBS)).find((s) => s.endpoint === input.endpoint);
+      const subs = await store.list(SUBS);
+      const existing = subs.find((s) => s.endpoint === input.endpoint);
       const row = { endpoint: input.endpoint, p256dh: input.p256dh, auth: input.auth, device_label: input.label, failure_count: "0" };
-      if (existing) return toDevice(await store.update(SUBS, existing.id, row));
+      if (existing) return { ...toDevice(await store.update(SUBS, existing.id, row)), replaced: 0 };
+      const host = hostOf(input.endpoint);
+      const stale = subs.filter((s) => s.device_label === input.label && hostOf(s.endpoint) === host);
+      for (const s of stale) await store.softDelete(SUBS, s.id);
       const [created] = await store.insert(SUBS, [{ ...row, last_success_at: "" }]);
-      return toDevice(created);
+      return { ...toDevice(created), replaced: stale.length };
     },
 
     async unsubscribe(by: { endpoint?: string; id?: string }): Promise<boolean> {

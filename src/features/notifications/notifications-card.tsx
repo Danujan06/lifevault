@@ -10,11 +10,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { api } from "@/lib/api";
 import { formatIsoDate } from "@/lib/format";
 import { errorMessage } from "@/features/vault/api";
+import { currentSubscription, endpointFingerprint, registerPush } from "./push-client";
 
 export interface NotificationSettings {
   minimal: boolean;
   pushMode: "web-push" | "dry-run" | "none";
-  devices: { id: string; label: string; lastSuccessAt: string; createdAt: string; service: string }[];
+  devices: { id: string; label: string; lastSuccessAt: string; createdAt: string; service: string; fingerprint: string }[];
   todayCount: number;
   calendarFeed: { enabled: boolean; createdAt: string };
 }
@@ -25,26 +26,7 @@ export function useNotificationSettings() {
   return useQuery({ queryKey: notifKey, queryFn: () => api<NotificationSettings>("/api/settings/notifications") });
 }
 
-function base64UrlToBytes(s: string): Uint8Array<ArrayBuffer> {
-  const pad = "=".repeat((4 - (s.length % 4)) % 4);
-  const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  const out = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
-
-function deviceLabel(): string {
-  const ua = navigator.userAgent;
-  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : "Device";
-  const browser = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "";
-  return browser && os !== "iPhone" && os !== "iPad" ? `${os} · ${browser}` : os;
-}
-
 type Env = { supported: boolean; ios: boolean; standalone: boolean; permission: NotificationPermission | "unsupported" };
-
-async function registration() {
-  return (await navigator.serviceWorker.getRegistration("/")) ?? (await navigator.serviceWorker.register("/sw.js", { scope: "/" }));
-}
 
 /**
  * Web Push onboarding. iPhone: only the Home Screen app can receive push (iOS 16.4+), so plain
@@ -56,6 +38,8 @@ export function NotificationsCard() {
   const { data } = useNotificationSettings();
   const [env, setEnv] = useState<Env | null>(null);
   const [subscribed, setSubscribed] = useState(false);
+  /** Fingerprint of this browser's subscription, to mark "This device" in the list. */
+  const [myPrint, setMyPrint] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -64,10 +48,11 @@ export function NotificationsCard() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setEnv({ supported, ios: isIos(), standalone: isStandalone(), permission: supported ? Notification.permission : "unsupported" });
     if (supported) {
-      void navigator.serviceWorker
-        .getRegistration("/")
-        .then((r) => r?.pushManager.getSubscription())
-        .then((s) => setSubscribed(Boolean(s)))
+      void currentSubscription()
+        .then(async (s) => {
+          setSubscribed(Boolean(s));
+          setMyPrint(s ? await endpointFingerprint(s.endpoint) : null);
+        })
         .catch(() => undefined);
     }
   }, []);
@@ -83,13 +68,8 @@ export function NotificationsCard() {
         toast.error("Notifications are blocked. Allow them in the browser's site settings, then try again.");
         return;
       }
-      const { publicKey } = await api<{ publicKey: string | null }>("/api/push/key");
-      if (!publicKey) throw new Error("Notifications aren't set up on the server yet");
-      const reg = await registration();
-      await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(publicKey) }));
-      const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
-      await api("/api/push/subscriptions", { method: "POST", body: { endpoint: json.endpoint, keys: json.keys, deviceLabel: deviceLabel() } });
+      const sub = await registerPush();
+      setMyPrint(await endpointFingerprint(sub.endpoint));
       setSubscribed(true);
       await refresh();
       toast.success("Notifications are on for this device");
@@ -109,6 +89,7 @@ export function NotificationsCard() {
         await sub.unsubscribe();
       }
       setSubscribed(false);
+      setMyPrint(null);
       await refresh();
       toast.success("Notifications are off for this device");
     } finally {
@@ -119,7 +100,12 @@ export function NotificationsCard() {
   async function test() {
     try {
       const r = await api<{ sent: number; failed: number }>("/api/push/test", { method: "POST" });
-      toast.success(r.sent ? `Sent to ${r.sent} device${r.sent === 1 ? "" : "s"}` : "No device received it");
+      // "Sent" only means the push service accepted it. Say what to do if nothing shows up.
+      if (r.sent)
+        toast.success(`Handed to the push service for ${r.sent} device${r.sent === 1 ? "" : "s"}`, {
+          description: "It should appear within a minute. If it doesn't, tap Turn off on this device, then Enable notifications again.",
+        });
+      else toast.error("No device could receive it. Tap Enable notifications on the device you want it on.");
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -148,7 +134,7 @@ export function NotificationsCard() {
     <Card data-testid="notifications-card">
       <CardHeader>
         <CardTitle>Notifications</CardTitle>
-        <CardDescription>One summary a day, around 08:00 Sri Lanka time, listing what&apos;s due, overdue or coming up.</CardDescription>
+        <CardDescription>One summary a day, between 08:00 and 09:00 Sri Lanka time, listing what&apos;s due, overdue or coming up.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {off && <p className="text-muted-foreground">Not set up on the server yet (the VAPID keys are missing). The calendar feed below still works.</p>}
@@ -199,6 +185,11 @@ export function NotificationsCard() {
                 <li key={d.id} className="flex items-center justify-between gap-2 py-2">
                   <span>
                     {d.label}
+                    {myPrint && d.fingerprint === myPrint && (
+                      <span className="text-primary ml-2 text-xs font-medium" data-testid="this-device">
+                        This device
+                      </span>
+                    )}
                     <span className="text-muted-foreground block text-xs">
                       Added {formatIsoDate(d.createdAt.slice(0, 10))}
                       {d.lastSuccessAt && ` · last sent ${formatIsoDate(d.lastSuccessAt.slice(0, 10))}`}

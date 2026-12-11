@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { CommandPalette, usePaletteShortcut } from "./command-palette";
 import { IdleLock, lockNow } from "./idle-lock";
 import { InstallHint } from "./install-hint";
+import { PushSync } from "@/features/notifications/push-sync";
 import { backTarget, historyBack, BOTTOM_NAV_LEFT, BOTTOM_NAV_RIGHT, isActive, MENU_NAV, SIDEBAR_FOOTER, SIDEBAR_NAV, type NavItem } from "./nav";
 import { QuickCapture } from "./quick-capture";
 
@@ -52,6 +53,7 @@ export function AppShell({ children, idleMinutes, awaySeconds }: { children: Rea
   return (
     <div className="flex min-h-dvh">
       <IdleLock idleMinutes={idleMinutes} awaySeconds={awaySeconds} />
+      <PushSync />
 
       {/* Desktop sidebar */}
       <aside

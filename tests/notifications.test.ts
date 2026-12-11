@@ -158,6 +158,24 @@ describe("daily run", () => {
     expect(JSON.stringify(devices)).not.toContain("/fcm/send/"); // full endpoint never leaves the server
   });
 
+  it("a re-added iPhone app replaces its old, dead subscription (same label, same push service)", async () => {
+    const apple = (n: string) => ({ endpoint: `https://web.push.apple.com/${n}`, p256dh: "p".repeat(65), auth: "a".repeat(16), label: "iPhone" });
+    await svc().subscribe(apple("old-install"));
+    await svc().subscribe(sub("pc")); // a different device is left alone
+    const r = await svc().subscribe(apple("new-install"));
+    expect(r.replaced).toBe(1);
+    const devices = await svc().listDevices();
+    expect(devices.map((d) => d.label).sort()).toEqual(["iPhone", "pc"]);
+    await svc().sendTest();
+    expect(sent.map((s) => s.endpoint).sort()).toEqual(["https://fcm.googleapis.com/fcm/send/pc", "https://web.push.apple.com/new-install"]);
+  });
+
+  it("gives each device a fingerprint instead of exposing the endpoint", async () => {
+    const d = await svc().subscribe(sub("phone"));
+    expect(d.fingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(d.fingerprint).not.toBe((await svc().subscribe(sub("pc"))).fingerprint);
+  });
+
   it("refuses endpoints that aren't push services", async () => {
     await expect(svc().subscribe({ ...sub("x"), endpoint: "https://example.com/hook" })).rejects.toThrow();
   });
