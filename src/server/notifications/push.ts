@@ -45,7 +45,10 @@ export class WebPushSender implements PushSender {
       await sendNotification({ endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } }, JSON.stringify(payload), {
         vapidDetails: this.vapid,
         TTL: 12 * 60 * 60, // a digest older than 12 hours isn't worth showing
-        urgency: "normal",
+        // "high": deliver now. With "normal", iPhone held the 08:56 digest until the phone woke for
+        // something else (lower urgency may be batched in power saving). One push a day, so
+        // high priority costs nothing in battery.
+        urgency: "high",
         timeout: 10_000,
       });
       return { ok: true };
