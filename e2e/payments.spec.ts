@@ -173,3 +173,26 @@ test("on a phone the amount box has room next to the currency", async ({ page, i
   await amount.fill("4500");
   await expect(amount).toHaveValue("4500");
 });
+
+test("Payments shows what's due in the next 7 days, per currency, and drops a bill once it's paid", async ({ page }) => {
+  await signInWithPin(page);
+  await apiPost(page, "/api/obligations", { type: "UTILITY", title: "Water", amount: "2000", startDate: day(2) });
+  await apiPost(page, "/api/obligations", { type: "CUSTOM", title: "Rent", amount: "3500", startDate: day(5) });
+  await apiPost(page, "/api/obligations", { type: "UTILITY", title: "Electricity", amount: "", amountVaries: true, startDate: day(3) });
+  await apiPost(page, "/api/obligations", { type: "SUBSCRIPTION", title: "Netflix", amount: "990", startDate: day(12) }); // not this week
+  await apiPost(page, "/api/obligations", { type: "SUBSCRIPTION", title: "Cloud", amount: "10", currency: "USD", startDate: day(1) });
+
+  await goto(page, "/payments");
+  const week = page.getByTestId("week-due");
+  await expect(week).toContainText(/LKR\s5,500\.00 \+ USD\s10\.00 due \+ 1 bill awaiting an amount/);
+  await expect(week).toContainText("Amount not known yet: Electricity");
+
+  await goto(page, "/");
+  await page.getByTestId("due-row").filter({ hasText: "Water" }).getByRole("button", { name: "Pay" }).click();
+  await page.getByRole("dialog").getByLabel("Amount (LKR)").fill("2000");
+  await page.getByRole("dialog").getByRole("button", { name: "Mark paid" }).click();
+  await expect(page.getByText("Marked paid")).toBeVisible();
+
+  await goto(page, "/payments");
+  await expect(week).toContainText(/LKR\s3,500\.00 \+ USD\s10\.00 due/);
+});

@@ -92,7 +92,7 @@ function DueDetailView({ data, payOpen, setPayOpen }: { data: DueDetailData; pay
           </Button>
         )}
         {open && !payable && (
-          <Button size="lg" variant="outline" className="h-12" onClick={a.done}>
+          <Button size="lg" variant="outline" className="h-12" onClick={() => a.done()}>
             <Check />
             {item.kind === "STATEMENT" ? "Statement checked" : item.kind === "SERVICE" ? "Serviced" : "Done"}
           </Button>

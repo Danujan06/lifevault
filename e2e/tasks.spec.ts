@@ -57,7 +57,8 @@ test("one-off to-do from Quick Capture, edited and deleted on the To-dos page", 
   const t = page.getByTestId("task-row").filter({ hasText: "Call the plumber" });
   await expect(t).toContainText("Due today");
 
-  await t.getByRole("button", { name: "Edit Call the plumber" }).click();
+  await t.getByRole("button", { name: "More actions for Call the plumber" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByTestId("task-form").getByLabel(/^What/).fill("Call the plumber (kitchen)");
   await page.getByTestId("task-form").getByRole("button", { name: "Save changes" }).click();
   const edited = page.getByTestId("task-row").filter({ hasText: "Call the plumber (kitchen)" });
@@ -97,4 +98,47 @@ test("the to-do API needs an unlocked session", async ({ page }) => {
   await signInWithPin(page);
   await page.request.post("/api/lock", { headers: { origin: new URL(page.url()).origin } });
   expect((await page.request.get("/api/tasks")).status()).toBe(423);
+});
+
+test("To-dos has Home's actions: Done can be undone, Skip and Snooze are in the menu, and Home agrees", async ({ page }) => {
+  await signInWithPin(page);
+  const origin = new URL(page.url()).origin;
+  const res = await page.request.post("/api/tasks", { headers: { origin }, data: { title: "Study session", startDate: day(0), repeat: "DAILY" } });
+  expect(res.ok(), await res.text()).toBeTruthy();
+
+  await goto(page, "/todos");
+  const t = page.getByTestId("task-row").filter({ hasText: "Study session" });
+  await expect(t).toContainText("Due today");
+  await t.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("Done; next one scheduled")).toBeVisible();
+  await expect(t).not.toContainText("Due today");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(t).toContainText("Due today");
+
+  await goto(page, "/");
+  await expect(page.getByTestId("today-list").getByTestId("due-row").filter({ hasText: "Study session" })).toContainText("Due today");
+
+  await goto(page, "/todos");
+  await t.getByRole("button", { name: "More actions for Study session" }).click();
+  await page.getByRole("button", { name: "Skip this one" }).click();
+  await expect(page.getByText("Skipped")).toBeVisible();
+  await expect(t).not.toContainText("Due today");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(t).toContainText("Due today");
+
+  await t.getByRole("button", { name: "More actions for Study session" }).click();
+  await page.getByRole("button", { name: "Snooze until tomorrow" }).click();
+  await expect(t).toContainText("Snoozed until");
+});
+
+test("a finished one-off can be reopened from the To-dos list", async ({ page }) => {
+  await signInWithPin(page);
+  const origin = new URL(page.url()).origin;
+  await page.request.post("/api/tasks", { headers: { origin }, data: { title: "Renew licence", startDate: day(0) } });
+  await goto(page, "/todos");
+  const t = page.getByTestId("task-row").filter({ hasText: "Renew licence" });
+  await t.getByRole("button", { name: "Done" }).click();
+  await expect(t.getByRole("button", { name: "Undo Renew licence" })).toBeVisible();
+  await t.getByRole("button", { name: "Undo Renew licence" }).click();
+  await expect(t).toContainText("Due today");
 });

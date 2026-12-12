@@ -17,6 +17,9 @@ export function createTasksService({ store, today }: { store: Store; today: stri
   function toDTO(r: StoredRow, dues: StoredRow[]): TaskDTO {
     const mine = dues.filter((d) => d.source_type === "TASK" && d.source_id === r.id);
     const next = mine.filter((d) => d.status === "OPEN").sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
+    const last = mine
+      .filter((d) => d.status === "DONE" || d.status === "SKIPPED")
+      .sort((a, b) => (b.resolved_at ?? "").localeCompare(a.resolved_at ?? "") || b.due_date.localeCompare(a.due_date))[0];
     return {
       id: r.id,
       title: r.title,
@@ -27,6 +30,7 @@ export function createTasksService({ store, today }: { store: Store; today: stri
       time: /^\d\d:\d\d$/.test(r.time ?? "") ? r.time : "",
       next: next ? { id: next.id, dueDate: next.due_date, snoozedUntil: next.snoozed_until } : null,
       doneCount: mine.filter((d) => d.status === "DONE").length,
+      lastResolved: last ? { id: last.id, dueDate: last.due_date, status: last.status as "DONE" | "SKIPPED" } : null,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
     };

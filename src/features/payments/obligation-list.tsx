@@ -9,6 +9,7 @@ import { describeSchedule, OBLIGATION_META, urgencyOf } from "@/lib/payment-meta
 import { daysUntil } from "@/lib/format";
 import { useObligations, type ObligationDTO } from "./api";
 import { UrgencyBadge } from "./urgency-badge";
+import { WeekDueSummary } from "./week-due";
 
 export function ObligationList() {
   const { data, isLoading, error } = useObligations();
@@ -46,6 +47,8 @@ export function ObligationList() {
           </Button>
         </div>
       )}
+
+      {active.length > 0 && <WeekDueSummary />}
 
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {active.map((o) => (

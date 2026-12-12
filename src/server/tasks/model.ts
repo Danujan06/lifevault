@@ -26,6 +26,8 @@ export interface TaskDTO {
   /** Next open occurrence. */
   next: { id: string; dueDate: string; snoozedUntil: string } | null;
   doneCount: number;
+  /** The most recently done or skipped occurrence, so it can be undone from the To-dos list. */
+  lastResolved: { id: string; dueDate: string; status: "DONE" | "SKIPPED" } | null;
   createdAt: string;
   updatedAt: string;
 }
