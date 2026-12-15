@@ -34,6 +34,8 @@ const schema = z.object({
   VAPID_SUBJECT: z.string().optional(),
   /** Local dev / e2e only: record pushes instead of sending them. Ignored on Vercel. */
   LV_PUSH_DRY_RUN: boolString,
+  /** Claude connector key (spike; at least 32 characters). Unset = /api/mcp refuses every call. */
+  LV_MCP_KEY: z.string().min(32).optional(),
 });
 
 export type Env = z.infer<typeof schema>;
