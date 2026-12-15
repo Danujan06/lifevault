@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, ApiRequestError } from "@/lib/api";
 import { todayIso } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useFormDraft } from "@/lib/use-form-draft";
 import { CURRENCIES, DEFAULT_PAY_OFFSETS, OBLIGATION_META, OBLIGATION_TYPES, type ObligationType } from "@/lib/payment-meta";
 import { errorMessage, useVaultList, withConfirmation } from "@/features/vault/api";
 import { useWarningConfirm } from "@/features/vault/dialogs";
@@ -45,6 +46,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
   const [ready, setReady] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setReady(true), []);
+  const { attach: attachDraft, clear: clearDraft } = useFormDraft(`obligation:${obligation?.id ?? `new:${defaultType ?? ""}`}`);
 
   const isCard = type === "CREDIT_CARD";
   const isLoan = type === "LOAN";
@@ -113,6 +115,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
       );
       if (!res) return;
       await qc.invalidateQueries({ queryKey: payKeys.all });
+      clearDraft();
       toast.success(obligation ? "Changes saved" : "Added to Payments");
       router.push(`/payments/${res.obligation.id}`);
     } catch (err) {
@@ -129,7 +132,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
   const offsets = obligation?.reminderOffsets ?? DEFAULT_PAY_OFFSETS;
 
   return (
-    <form onSubmit={submit} method="post" noValidate className="space-y-4">
+    <form ref={attachDraft} onSubmit={submit} method="post" noValidate className="space-y-4">
       <Card>
         <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <RequiredLegend className="sm:col-span-2" />
@@ -201,7 +204,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
               </div>
               <FieldError id="amount-error" message={errors.amount} />
               <label className="flex items-center gap-2 pt-1 text-sm">
-                <input type="checkbox" checked={varies} onChange={(e) => (setVaries(e.target.checked), clear("amount"))} className={checkClass} /> Amount changes each time
+                <input type="checkbox" id="amountVaries" checked={varies} onChange={(e) => (setVaries(e.target.checked), clear("amount"))} className={checkClass} /> Amount changes each time
               </label>
             </div>
           )}
@@ -368,7 +371,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
         <Button type="submit" size="lg" className="h-12 flex-1 text-base sm:flex-none" disabled={!ready || busy}>
           {busy ? "Saving…" : obligation ? "Save changes" : "Save"}
         </Button>
-        <Button type="button" variant="outline" size="lg" className="h-12" onClick={() => router.back()}>
+        <Button type="button" variant="outline" size="lg" className="h-12" onClick={() => (clearDraft(), router.back())}>
           Cancel
         </Button>
       </div>

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { PinInput } from "@/components/pin-input";
 import { Button } from "@/components/ui/button";
 import { api, ApiRequestError } from "@/lib/api";
+import { clearAllDrafts } from "@/lib/use-form-draft";
 import { biometricName, forgetDevicePasskey, hasDevicePasskey, prepareUnlock, unlockWithFaceId, type AuthOptions } from "@/lib/passkey";
 
 export function UnlockForm({ next, email, faceId }: { next: string; email: string; faceId: boolean }) {
@@ -125,6 +126,7 @@ export function UnlockForm({ next, email, faceId }: { next: string; email: strin
 
   async function signOut() {
     await fetch("/api/auth/logout", { method: "POST" });
+    clearAllDrafts();
     window.location.replace("/login");
   }
 

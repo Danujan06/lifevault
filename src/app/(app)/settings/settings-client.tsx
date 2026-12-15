@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { api, ApiRequestError } from "@/lib/api";
+import { clearAllDrafts } from "@/lib/use-form-draft";
 import { addFaceId, biometricName, canUseFaceId, devicePasskeyId, forgetDevicePasskey, prepareFaceId, type RegOptions } from "@/lib/passkey";
 import { formatIsoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -51,6 +52,7 @@ export function SettingsClient({ email, storeKind, timezone, currency }: Props) 
             variant="outline"
             onClick={async () => {
               await api("/api/auth/logout", { method: "POST" });
+              clearAllDrafts();
               window.location.replace("/login");
             }}
           >
@@ -63,6 +65,7 @@ export function SettingsClient({ email, storeKind, timezone, currency }: Props) 
             onClick={async () => {
               if (!confirm("Sign out on every device, including this one?")) return;
               await api("/api/auth/logout?everywhere=1", { method: "POST" });
+              clearAllDrafts();
               window.location.replace("/login");
             }}
           >

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiRequestError } from "@/lib/api";
+import { useFormDraft } from "@/lib/use-form-draft";
 import { todayIso } from "@/lib/format";
 import { errorMessage, withConfirmation } from "@/features/vault/api";
 import { useWarningConfirm } from "@/features/vault/dialogs";
@@ -33,6 +34,8 @@ export function TaskDialog({
 }) {
   const qc = useQueryClient();
   const { confirm, element: confirmDialog } = useWarningConfirm();
+  // Kept if the app locks while this is open; shown again next time you open it for the same to-do or day.
+  const { attach: attachDraft, clear: clearDraft } = useFormDraft(`task:${task?.id ?? `new:${defaultDate ?? ""}`}`);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   // Daily to-dos only remind on the day, so the "days before" choices are hidden for them.
@@ -69,6 +72,7 @@ export function TaskDialog({
       );
       if (!res) return;
       await Promise.all([qc.invalidateQueries({ queryKey: taskKeys.all }), qc.invalidateQueries({ queryKey: ["payments"] })]);
+      clearDraft();
       toast.success(task ? "To-do updated" : "To-do added");
       onOpenChange(false);
       onSaved?.(res.task);
@@ -83,9 +87,9 @@ export function TaskDialog({
 
   const offsets = task?.reminderOffsets ?? [0];
   return (
-    <Dialog open={open} onOpenChange={(o) => (setErrors({}), onOpenChange(o))}>
+    <Dialog open={open} onOpenChange={(o) => (setErrors({}), o || clearDraft(), onOpenChange(o))}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
-        <form onSubmit={submit} noValidate className="space-y-4" data-testid="task-form">
+        <form ref={attachDraft} onSubmit={submit} noValidate className="space-y-4" data-testid="task-form">
           <DialogHeader>
             <DialogTitle>{task ? "Edit to-do" : "New to-do"}</DialogTitle>
             <DialogDescription>Shows on Home, in the calendar and in the morning notification.</DialogDescription>

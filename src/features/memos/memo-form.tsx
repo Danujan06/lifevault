@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiRequestError } from "@/lib/api";
+import { useFormDraft } from "@/lib/use-form-draft";
 import { errorMessage, withConfirmation } from "@/features/vault/api";
 import { DropZone, FilePickers, usePendingLinks, useUploader } from "@/features/vault/attachments";
 import { useWarningConfirm } from "@/features/vault/dialogs";
@@ -30,6 +31,7 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const { attach: attachDraft, clear: clearDraft } = useFormDraft(`memo:${memo?.id ?? "new"}`);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setReady(true), []);
 
@@ -72,6 +74,7 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
       if (files.length) await upload(files, res.memo.id);
         if (pendingLinks.links.length) await pendingLinks.saveAll(res.memo.id, confirm);
       await Promise.all([qc.invalidateQueries({ queryKey: memoKeys.all }), qc.invalidateQueries({ queryKey: ["payments"] })]);
+      clearDraft();
       toast.success(memo ? "Changes saved" : "Memo saved");
       router.push(`/memos/${res.memo.id}`);
     } catch (err) {
@@ -86,7 +89,7 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
   }
 
   return (
-    <form onSubmit={submit} method="post" noValidate className="space-y-4">
+    <form ref={attachDraft} onSubmit={submit} method="post" noValidate className="space-y-4">
       <Card>
         <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <RequiredLegend className="sm:col-span-2" />
@@ -122,7 +125,8 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
             <Label htmlFor="tags">Tags</Label>
             <Input id="tags" name="tags" defaultValue={memo?.tags.join(", ")} placeholder="home, car" className="h-11 md:h-9" />
           </div>
-          <div className="space-y-1 sm:col-span-2">
+          {/* Never kept in a draft: secure text stays only in this page until you save. */}
+          <div className="space-y-1 sm:col-span-2" data-no-draft>
             <Label htmlFor="secureBody">Secure text (encrypted)</Label>
             <Textarea
               id="secureBody"
@@ -180,7 +184,7 @@ export function MemoForm({ memo }: { memo?: MemoDTO }) {
         <Button type="submit" size="lg" className="h-12 flex-1 text-base sm:flex-none" disabled={!ready || busy}>
           {busy ? "Saving…" : memo ? "Save changes" : "Save"}
         </Button>
-        <Button type="button" variant="outline" size="lg" className="h-12" onClick={() => router.back()}>
+        <Button type="button" variant="outline" size="lg" className="h-12" onClick={() => (clearDraft(), router.back())}>
           Cancel
         </Button>
       </div>

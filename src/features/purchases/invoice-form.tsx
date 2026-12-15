@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiRequestError } from "@/lib/api";
+import { useFormDraft } from "@/lib/use-form-draft";
 import { formatIsoDate, todayIso } from "@/lib/format";
 import { CURRENCIES } from "@/lib/payment-meta";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,14 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const { attach: attachDraft, clear: clearDraft } = useFormDraft<Row[]>(`invoice:${invoice?.id ?? "new"}`, {
+    value: rows,
+    restore: (saved) => {
+      if (!Array.isArray(saved) || saved.length === 0) return;
+      setRows(saved);
+      setNextKey(Math.max(...saved.map((r) => r.key)) + 1);
+    },
+  });
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setReady(true), []);
 
@@ -130,6 +139,7 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
       if (files.length) await upload(files, res.invoice.id);
         if (pendingLinks.links.length) await pendingLinks.saveAll(res.invoice.id, confirm);
       await Promise.all([qc.invalidateQueries({ queryKey: purchaseKeys.all }), qc.invalidateQueries({ queryKey: ["payments"] })]);
+      clearDraft();
       toast.success(invoice ? "Changes saved" : "Purchase saved");
       router.push(`/purchases/${res.invoice.id}`);
     } catch (err) {
@@ -147,7 +157,7 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
   }
 
   return (
-    <form onSubmit={submit} method="post" noValidate className="space-y-4">
+    <form ref={attachDraft} onSubmit={submit} method="post" noValidate className="space-y-4">
       {!invoice && (
         <Card>
           <CardHeader>
@@ -337,7 +347,7 @@ export function InvoiceForm({ invoice }: { invoice?: InvoiceDTO }) {
         <Button type="submit" size="lg" className="h-12 flex-1 text-base sm:flex-none" disabled={!ready || busy}>
           {busy ? "Saving…" : invoice ? "Save changes" : "Save"}
         </Button>
-        <Button type="button" variant="outline" size="lg" className="h-12" onClick={() => router.back()}>
+        <Button type="button" variant="outline" size="lg" className="h-12" onClick={() => (clearDraft(), router.back())}>
           Cancel
         </Button>
       </div>
