@@ -16,7 +16,9 @@ export const revealBody = z.object({
 });
 
 /**
- * Shared PIN gate for revealing secrets. Wrong PINs count towards the same 5-try lockout as
+ * Shared PIN gate for revealing secrets, and for anything else that asks for the PIN again
+ * (changing the PIN, adding Face ID): every PIN typed by a person must go through here or
+ * through the lock screen, so no endpoint can be used to guess it without hitting the lockout. Wrong PINs count towards the same 5-try lockout as
  * the lock screen, so this endpoint can't be used to brute-force the PIN. A Face ID answer to a
  * fresh "confirm" challenge (bound to this session) is accepted instead of the PIN; a failed one
  * is refused but doesn't count towards the lockout (it can't be guessed).
@@ -32,14 +34,15 @@ export async function pinGate(
 ) {
   if (!requirePin) return null;
   const ctx = auditContextFrom(req);
+  const state = await authState(req.cookies);
+  if (!state.session) throw new ApiError(401, "UNAUTHENTICATED", "Sign in required");
   if (passkey) {
-    const state = await authState(req.cookies);
-    if (state.session && (await verifyPasskey(req, state.session.sid, passkey as AuthenticationResponseJSON, "confirm"))) return null;
+    if (await verifyPasskey(req, state.session.sid, passkey as AuthenticationResponseJSON, "confirm")) return null;
     await audit("secret.reveal_denied", ctx, { entityType: "secure_field", entityId, detail: "face id" });
     return jsonError(400, "BAD_REQUEST", "Face ID didn't work. Enter your PIN.");
   }
   if (!pin) throw new ApiError(403, "PIN_REQUIRED", missingPinMessage);
-  const result = await attemptPin(pin);
+  const result = await attemptPin(pin, state.session.epoch);
   if (result.ok) return null;
   await audit("secret.reveal_denied", ctx, { entityType: "secure_field", entityId });
   if (result.lockedOut) {

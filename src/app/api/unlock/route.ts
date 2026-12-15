@@ -15,7 +15,7 @@ export const POST = route(async (req: NextRequest) => {
   const { pin } = body.parse(await readJson(req));
   const ctx = auditContextFrom(req);
 
-  const result = await attemptPin(pin);
+  const result = await attemptPin(pin, state.session.epoch);
   if (result.ok) {
     await audit("pin.unlock", ctx);
     const res = NextResponse.json({ ok: true });

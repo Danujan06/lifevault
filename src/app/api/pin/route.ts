@@ -2,9 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { audit, auditContextFrom } from "@/server/audit";
 import { isSecureUrl } from "@/server/auth/cookies";
-import { checkPin, PIN_RE, setPin } from "@/server/auth/pin";
+import { PIN_RE, setPin } from "@/server/auth/pin";
 import { authState, setUnlocked } from "@/server/auth/session";
 import { ApiError, readJson, route } from "@/server/http";
+import { pinGate } from "@/server/vault/reveal";
 
 const body = z.object({
   pin: z.string().regex(PIN_RE),
@@ -21,7 +22,9 @@ export const PUT = route(async (req: NextRequest) => {
 
   if (state.pinSet) {
     if (!state.unlocked) throw new ApiError(423, "LOCKED", "App is locked");
-    if (!currentPin || !(await checkPin(currentPin))) throw new ApiError(400, "WRONG_PIN", "Current PIN is wrong");
+    // Counts towards the same lockout as the lock screen.
+    const denied = await pinGate(req, true, currentPin, "pin", "Enter your current PIN");
+    if (denied) return denied;
   }
   await setPin(pin);
   await audit(state.pinSet ? "pin.changed" : "pin.set", auditContextFrom(req));
