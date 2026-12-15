@@ -15,6 +15,12 @@ export async function withRetry<T>(fn: () => Promise<T>, attempts = 4, baseMs = 
 }
 
 /** True for Google rate-limit (429) and server (5xx) errors, i.e. "try again later". */
+/** 429: Google rejected the request (rate limit), so it certainly wasn't applied. */
+export function isRateLimited(err: unknown): boolean {
+  const status = (err as { code?: unknown; status?: unknown })?.code ?? (err as { status?: unknown })?.status;
+  return Number(status) === 429;
+}
+
 export function isRetryable(err: unknown): boolean {
   const status = (err as { code?: unknown; status?: unknown })?.code ?? (err as { status?: unknown })?.status;
   const n = typeof status === "string" ? Number(status) : status;

@@ -1,6 +1,6 @@
 import { columnsFor, isKnownTable, SCHEMA_VERSION, TABLES } from "./schema";
 import { applyPatch, buildNewRow, laterThan, nowIso } from "./rows";
-import { isRetryable } from "@/server/google/retry";
+import { isRateLimited, isRetryable } from "@/server/google/retry";
 import { columnLetter, tabRange, type SheetsApi } from "./sheets-api";
 
 const APPEND_ATTEMPTS = 4;
@@ -177,7 +177,18 @@ export class SheetsStore implements Store {
         await this.api.appendValues(tabRange(table, "A1"), values);
         break;
       } catch (err) {
-        if (await this.rowsPresent(table, created).catch(() => false)) break;
+        // A 429 was rejected, so nothing was written: retry without spending quota on a check.
+        // Otherwise the outcome is unknown: look first, and if even that fails, stop rather than
+        // risk adding the rows twice.
+        if (!isRateLimited(err)) {
+          let present: boolean;
+          try {
+            present = await this.rowsPresent(table, created);
+          } catch {
+            throw err;
+          }
+          if (present) break;
+        }
         if (!isRetryable(err) || attempt >= APPEND_ATTEMPTS) throw err;
         await new Promise((r) => setTimeout(r, 400 * 2 ** (attempt - 1) + Math.floor(Math.random() * 100)));
       }

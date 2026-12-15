@@ -369,7 +369,12 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
         // invite a second payment).
         const saved = (await store.list(P, { fresh: true }).catch(() => [] as StoredRow[])).find((r) => r.id === paymentId);
         if (saved) return toPaymentDTO(saved, []);
-        await store.update(D, id, { status: "OPEN", resolved_at: "", snoozed_until: d.snoozed_until ?? "" });
+        try {
+          await store.update(D, id, { status: "OPEN", resolved_at: "", snoozed_until: d.snoozed_until ?? "" });
+        } catch (reopenErr) {
+          // Report the original problem; the item stays closed and can be reopened with Undo.
+          console.error(`pay: reopening ${D} after a failed payment failed: ${(reopenErr as Error)?.name ?? "error"}`);
+        }
         throw err;
       }
     },

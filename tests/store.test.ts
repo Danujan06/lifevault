@@ -122,6 +122,42 @@ describe("SheetsStore specifics", () => {
     expect((await store.list("settings")).filter((r) => r.id === row.id)).toHaveLength(1);
   });
 
+  it("a 429 is retried without reading the table first", async () => {
+    const append = api.appendValues.bind(api);
+    let calls = 0;
+    api.appendValues = async (range, values) => {
+      calls++;
+      if (calls === 1) throw googleError(429);
+      await append(range, values);
+    };
+    const before = api.calls.length;
+    await store.insert("settings", [{ key: "k", value: "v" }]);
+    // Only the read insert always does first (this test store has no cache), none after the 429.
+    expect(api.calls.slice(before).filter((c) => !c.startsWith("append"))).toHaveLength(1);
+    expect(calls).toBe(2);
+  });
+
+  it("if the check after an unclear error fails too, it stops instead of appending again", async () => {
+    let calls = 0;
+    const getValues = api.getValues.bind(api);
+    const batchGetValues = api.batchGetValues.bind(api);
+    api.appendValues = async () => {
+      calls++;
+      throw googleError(503);
+    };
+    // Reads work until the first append, then fail too.
+    api.getValues = async (range) => {
+      if (calls > 0) throw googleError(503);
+      return getValues(range);
+    };
+    api.batchGetValues = async (ranges) => {
+      if (calls > 0) throw googleError(503);
+      return batchGetValues(ranges);
+    };
+    await expect(store.insert("settings", [{ key: "k", value: "v" }])).rejects.toThrow("HTTP 503");
+    expect(calls).toBe(1);
+  });
+
   it("a lost response that isn't retryable still succeeds if the rows were saved, and fails if not", async () => {
     const append = api.appendValues.bind(api);
     api.appendValues = async (range, values) => {

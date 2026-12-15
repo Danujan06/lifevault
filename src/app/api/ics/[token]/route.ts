@@ -3,7 +3,7 @@ import { todayIso } from "@/lib/format";
 import { route } from "@/server/http";
 import { appOrigin, minimalNotifications } from "@/server/notifications";
 import { calendarFeed } from "@/server/notifications/feed";
-import { looksLikeIcsToken, tokenMatches } from "@/server/notifications/ics";
+import { icsTokenAllowed } from "@/server/notifications/ics";
 import { getSetting } from "@/server/settings";
 import { getStore } from "@/server/store";
 
@@ -29,9 +29,7 @@ export const GET = route(async (req: NextRequest, ctx: RouteContext<"/api/ics/[t
   const { token } = await ctx.params;
   const clean = token.replace(/\.ics$/, "");
   const notFound = () => new NextResponse("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
-  if (!looksLikeIcsToken(clean)) return notFound();
-  if (!tokenMatches(clean, await getSetting("ics_token_hash")) && !freshCheckAllowed()) return notFound();
-  if (!tokenMatches(clean, await getSetting("ics_token_hash", { fresh: true }))) return notFound();
+  if (!(await icsTokenAllowed(clean, (fresh) => getSetting("ics_token_hash", { fresh }), freshCheckAllowed))) return notFound();
   const body = await calendarFeed(await getStore(), { today: todayIso(), origin: appOrigin(req), minimal: await minimalNotifications() });
   return new NextResponse(body, {
     headers: {

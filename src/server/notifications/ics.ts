@@ -15,6 +15,22 @@ export function looksLikeIcsToken(token: string): boolean {
   return /^[A-Za-z0-9_-]{43}$/.test(token);
 }
 
+/**
+ * Whether a calendar link token may read the feed. The order keeps random requests off Google
+ * Sheets: malformed tokens are refused outright; a token matching the cached hash is confirmed
+ * with a fresh read (a link turned off elsewhere stops at once); a token that doesn't match the
+ * cache gets a fresh read only while `allowFresh()` says so (a link just made elsewhere).
+ */
+export async function icsTokenAllowed(
+  token: string,
+  readHash: (fresh: boolean) => Promise<string | null>,
+  allowFresh: () => boolean,
+): Promise<boolean> {
+  if (!looksLikeIcsToken(token)) return false;
+  if (!tokenMatches(token, await readHash(false)) && !allowFresh()) return false;
+  return tokenMatches(token, await readHash(true));
+}
+
 export function tokenMatches(token: string, storedHash: string | null): boolean {
   if (!storedHash || !looksLikeIcsToken(token)) return false;
   const a = Buffer.from(hashToken(token), "hex");

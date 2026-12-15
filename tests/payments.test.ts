@@ -219,4 +219,23 @@ describe("paying twice at the same moment", () => {
     expect((await store.get("due_items", id))!.status).toBe("DONE");
     expect((await store.list("payments")).filter((x) => x.due_item_id === id)).toHaveLength(1);
   });
+
+  it("reports the original error even if reopening the item fails too", async () => {
+    const o = await svc().createObligation(input());
+    const id = o.next!.id;
+    const insert = store.insert.bind(store);
+    const update = store.update.bind(store);
+    store.insert = async (table, rows) => {
+      if (table === "payments") throw new Error("payment save failed");
+      return insert(table, rows);
+    };
+    store.update = async (table, rowId, patch, expected) => {
+      if (patch.status === "OPEN") throw new Error("reopen failed");
+      return update(table, rowId, patch, expected);
+    };
+    await expect(svc("2026-12-05").pay(id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false })).rejects.toThrow("payment save failed");
+    store.insert = insert;
+    store.update = update;
+  });
 });
+
