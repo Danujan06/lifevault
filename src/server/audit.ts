@@ -59,7 +59,10 @@ export type AuditAction =
   | "backup.failed"
   | "task.create"
   | "task.update"
-  | "task.delete";
+  | "task.delete"
+  | "mcp.call"
+  | "mcp.masked"
+  | "mcp.denied";
 
 export interface AuditContext {
   ip?: string;

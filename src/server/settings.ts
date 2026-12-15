@@ -12,7 +12,8 @@ export type SettingKey =
   | "ics_token_hash"
   | "ics_created_at"
   | "passkeys"
-  | "lock_settings";
+  | "lock_settings"
+  | "mcp_last_used_at";
 
 export async function getSetting(key: SettingKey): Promise<string | null> {
   const store = await getStore();
