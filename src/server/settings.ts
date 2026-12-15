@@ -15,7 +15,9 @@ export type SettingKey =
   | "lock_settings"
   | "mcp_key_hash"
   | "mcp_key_created_at"
-  | "mcp_last_used_at";
+  | "mcp_last_used_at"
+  | "mcp_categories"
+  | "mcp_activity";
 
 export async function getSetting(key: SettingKey): Promise<string | null> {
   const store = await getStore();

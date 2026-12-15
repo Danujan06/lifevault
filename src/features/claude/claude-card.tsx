@@ -11,12 +11,29 @@ import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { errorMessage } from "@/features/vault/api";
 
+type Category = "bills" | "documents" | "purchases" | "todos" | "memos";
+type Categories = Record<Category, boolean>;
+
 interface ClaudeStatus {
   connected: boolean;
   createdAt: string;
   lastUsedAt: string;
+  expiresAt: string;
+  categories: Categories;
+  activity: { at: string; tool: string; count: number; masked: number; failed: boolean }[];
   url: string;
 }
+
+const CATEGORY_LABELS: { key: Category; label: string; hint: string }[] = [
+  { key: "bills", label: "Bills and renewals", hint: "Utilities, loans, insurance, subscriptions" },
+  { key: "documents", label: "Document expiries", hint: "Titles of vault records, never their secure fields or files" },
+  { key: "purchases", label: "Warranties and returns", hint: "Purchase item names and stores" },
+  { key: "todos", label: "To-dos", hint: "To-do titles" },
+  { key: "memos", label: "Memos", hint: "Memo titles (off by default: memos hold the most free text)" },
+];
+
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const TOOL_NAMES: Record<string, string> = { get_today: "Checked what's due" };
 
 const claudeKey = ["claude-connector"] as const;
 
@@ -59,6 +76,18 @@ export function ClaudeCard() {
     }
   }
 
+  async function setCategory(key: Category, on: boolean) {
+    if (!data) return;
+    const categories = { ...data.categories, [key]: on };
+    qc.setQueryData<ClaudeStatus>(claudeKey, { ...data, categories });
+    try {
+      await api("/api/settings/claude", { method: "PUT", body: { categories } });
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+    await qc.invalidateQueries({ queryKey: claudeKey });
+  }
+
   async function revoke() {
     if (!confirm("Disconnect Claude? It loses access to LifeVault at once.")) return;
     try {
@@ -76,15 +105,21 @@ export function ClaudeCard() {
       <CardHeader>
         <CardTitle>Claude</CardTitle>
         <CardDescription>
-          Ask Claude (claude.ai, the Claude apps, Duet, Claude Code) what&apos;s due. Claude can read titles, dates and amounts (no amounts with minimal
-          notifications on). It can never see secure fields, secure notes, PINs or attachments, and it can&apos;t change anything.
+          Ask Claude (claude.ai, the Claude apps, Duet, Claude Code) what&apos;s due. Claude can read titles, dates and amounts of the kinds of items you
+          allow below (no amounts with minimal notifications on). It can never see secure fields, secure notes, PINs or attachments, and it can&apos;t change
+          anything. Don&apos;t type passwords or PINs into titles.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {connected && !fresh && (
           <p data-testid="claude-status">
-            Connected since {formatDate(data!.createdAt)}. {data!.lastUsedAt ? `Last used ${formatDate(data!.lastUsedAt)} at ${new Date(data!.lastUsedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.` : "Not used yet."} The key isn&apos;t
+            Connected since {formatDate(data!.createdAt)}. {data!.lastUsedAt ? `Last used ${formatDate(data!.lastUsedAt)} at ${timeOf(data!.lastUsedAt)}.` : "Not used yet."} The key isn&apos;t
             shown again; create a new one if you need it.
+            {data!.expiresAt && (
+              <span className="text-muted-foreground block text-xs">
+                For safety the key stops working if Claude doesn&apos;t use it for 30 days (now: {formatDate(data!.expiresAt)}).
+              </span>
+            )}
           </p>
         )}
         {fresh && (
@@ -104,6 +139,39 @@ export function ClaudeCard() {
                 </code>
               </li>
               <li>Anyone with this key can read your LifeVault titles and dates, so keep it private. Disconnect here any time.</li>
+            </ul>
+          </div>
+        )}
+        {data && (
+          <fieldset className="space-y-2" data-testid="claude-categories">
+            <legend className="mb-1 font-medium">What Claude can see</legend>
+            {CATEGORY_LABELS.map(({ key, label, hint }) => (
+              <label key={key} className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={data.categories[key]}
+                  onChange={(e) => setCategory(key, e.target.checked)}
+                  className="accent-primary mt-0.5 size-4"
+                />
+                <span>
+                  {label}
+                  <span className="text-muted-foreground block text-xs">{hint}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {connected && data!.activity.length > 0 && (
+          <div className="space-y-1" data-testid="claude-activity">
+            <p className="font-medium">Recent activity</p>
+            <ul className="text-muted-foreground space-y-0.5 text-xs">
+              {data!.activity.map((a) => (
+                <li key={a.at + a.tool}>
+                  {formatDate(a.at)} {timeOf(a.at)} · {TOOL_NAMES[a.tool] ?? a.tool}
+                  {a.failed ? " · failed" : ` · ${a.count} item${a.count === 1 ? "" : "s"}`}
+                  {a.masked > 0 && <span className="text-destructive"> · {a.masked} secret-looking value{a.masked === 1 ? "" : "s"} hidden</span>}
+                </li>
+              ))}
             </ul>
           </div>
         )}

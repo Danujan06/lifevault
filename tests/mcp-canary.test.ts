@@ -4,7 +4,8 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { parseKeyring } from "@/server/crypto/aead";
 import { MemoryBlobStore } from "@/server/files/blob-store";
-import { createMcpServer, type McpCall } from "@/server/mcp/server";
+import { DEFAULT_MCP_CATEGORIES, type McpCategories } from "@/server/mcp/categories";
+import { createMcpServer, type McpCall, type McpDeps } from "@/server/mcp/server";
 import { memoInput } from "@/server/memos/model";
 import { createMemosService } from "@/server/memos/service";
 import { obligationInput } from "@/server/payments/model";
@@ -39,14 +40,19 @@ const SAMPLE_ARGS: Record<string, Record<string, unknown>> = {
 let store: MemoryStore;
 const ring = parseKeyring(`k1:${randomBytes(32).toString("base64")}`, "k1");
 
-async function connect(minimal = false) {
+/** Everything allowed unless a test says otherwise, so the canary covers every kind of item. */
+const ALL: McpCategories = { bills: true, documents: true, purchases: true, todos: true, memos: true };
+
+async function connect(minimal = false, categories: McpCategories = ALL, over: Partial<McpDeps> = {}) {
   const calls: McpCall[] = [];
   const server = createMcpServer({
     origin: "https://lv.example",
     today: TODAY,
     payments: async () => createPaymentsService({ store, today: TODAY }),
     minimal: async () => minimal,
+    categories: async () => categories,
     onCall: async (c) => void calls.push(c),
+    ...over,
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
@@ -128,5 +134,33 @@ describe("Claude connector never returns secrets", () => {
     expect(out.text).not.toContain("4111 1111 1111 1111");
     expect(out.text).toContain("•••• 1111");
     expect(calls[0].redactions).toBeGreaterThan(0);
+  });
+
+  it("hides the kinds of items the user switched off, and memos by default", async () => {
+    const { client } = await connect(false, DEFAULT_MCP_CATEGORIES);
+    const [out] = await callAll(client);
+    expect(out.text).toContain("Passport");
+    expect(out.text).toContain("Electricity");
+    expect(out.text).not.toContain("Locker");
+
+    const { client: c2 } = await connect(false, { ...DEFAULT_MCP_CATEGORIES, bills: false, documents: false });
+    const [out2] = await callAll(c2);
+    expect(out2.text).not.toContain("Electricity");
+    expect(out2.text).not.toContain("Passport");
+  });
+
+  it("a failing tool gives Claude a generic message, never the error's text", async () => {
+    const { client, calls } = await connect(false, ALL, {
+      payments: async () => {
+        throw new Error(`Sheets error for spreadsheet 1AbCdEf row: ${CANARY.field}`);
+      },
+    });
+    const res = await client.callTool({ name: "get_today", arguments: {} });
+    const text = JSON.stringify(res);
+    expect(res.isError).toBe(true);
+    expect(text).toMatch(/couldn't answer right now \(ref [0-9a-f]{8}\)/);
+    expect(text).not.toContain("spreadsheet");
+    expect(text).not.toContain(CANARY.field);
+    expect(calls).toEqual([{ tool: "get_today", count: 0, redactions: 0, failed: true }]);
   });
 });

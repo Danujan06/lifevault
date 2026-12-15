@@ -65,7 +65,11 @@ export type AuditAction =
   | "mcp.denied"
   | "mcp.key.created"
   | "mcp.key.rotated"
-  | "mcp.key.revoked";
+  | "mcp.key.revoked"
+  | "mcp.key.expired"
+  | "mcp.limited"
+  | "mcp.failed"
+  | "mcp.categories";
 
 export interface AuditContext {
   ip?: string;

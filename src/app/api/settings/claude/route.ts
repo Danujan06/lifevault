@@ -1,21 +1,30 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { audit, auditContextFrom } from "@/server/audit";
 import { requireApi } from "@/server/auth/session";
-import { route } from "@/server/http";
-import { hashMcpKey, newMcpKey } from "@/server/mcp/key";
+import { readJson, route } from "@/server/http";
+import { parseActivity } from "@/server/mcp/activity";
+import { MCP_CATEGORIES, parseCategories } from "@/server/mcp/categories";
+import { hashMcpKey, mcpKeyExpiresAt, newMcpKey } from "@/server/mcp/key";
 import { appOrigin } from "@/server/notifications";
 import { getSetting, setSetting } from "@/server/settings";
 
 const noStore = { "Cache-Control": "no-store, private" };
 
-/** GET: whether Claude is connected, when the key was made and last used, and the connector URL. */
+/** GET: connection state, when the key expires, what Claude may see, and its recent calls. */
 export const GET = route(async (req: NextRequest) => {
   await requireApi(req);
+  const createdAt = (await getSetting("mcp_key_created_at")) ?? "";
+  const lastUsedAt = (await getSetting("mcp_last_used_at")) ?? "";
+  const connected = Boolean(await getSetting("mcp_key_hash"));
   return NextResponse.json(
     {
-      connected: Boolean(await getSetting("mcp_key_hash")),
-      createdAt: (await getSetting("mcp_key_created_at")) ?? "",
-      lastUsedAt: (await getSetting("mcp_last_used_at")) ?? "",
+      connected,
+      createdAt,
+      lastUsedAt,
+      expiresAt: connected ? mcpKeyExpiresAt(createdAt, lastUsedAt) : "",
+      categories: parseCategories(await getSetting("mcp_categories")),
+      activity: parseActivity(await getSetting("mcp_activity")),
       url: `${appOrigin(req)}/api/mcp`,
     },
     { headers: noStore },
@@ -37,12 +46,26 @@ export const POST = route(async (req: NextRequest) => {
   return NextResponse.json({ key, url: `${appOrigin(req)}/api/mcp` }, { headers: noStore });
 });
 
+const categoriesBody = z.object({ categories: z.object(Object.fromEntries(MCP_CATEGORIES.map((c) => [c, z.boolean()]))).strict() });
+
+/** PUT: which kinds of items Claude may see. */
+export const PUT = route(async (req: NextRequest) => {
+  await requireApi(req);
+  const { categories } = categoriesBody.parse(await readJson(req));
+  const clean = parseCategories(JSON.stringify(categories));
+  await setSetting("mcp_categories", JSON.stringify(clean));
+  const on = MCP_CATEGORIES.filter((c) => clean[c]).join(",") || "none";
+  await audit("mcp.categories", auditContextFrom(req), { detail: on });
+  return NextResponse.json({ categories: clean }, { headers: noStore });
+});
+
 /** DELETE: disconnects Claude. Its next call gets 401. */
 export const DELETE = route(async (req: NextRequest) => {
   await requireApi(req);
   await setSetting("mcp_key_hash", "");
   await setSetting("mcp_key_created_at", "");
   await setSetting("mcp_last_used_at", "");
+  await setSetting("mcp_activity", "");
   await audit("mcp.key.revoked", auditContextFrom(req));
   return NextResponse.json({ ok: true }, { headers: noStore });
 });
