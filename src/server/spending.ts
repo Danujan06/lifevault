@@ -20,6 +20,11 @@ export interface SpendMonth {
 export interface SpendingSummary {
   months: SpendMonth[]; // oldest first, `count` months ending with this month
   currencies: string[]; // every currency that appears, most used first
+  /**
+   * The first month anything was recorded (YYYY-MM, even if before the window), or "" if nothing.
+   * Months before it aren't "nothing spent", just not tracked yet, so averages start here.
+   */
+  since: string;
 }
 
 const amountOf = (v: string) => {
@@ -41,9 +46,12 @@ export async function spendingSummary(store: Store, today: string, count = 12): 
   const months = monthsEnding(today, count).map((month): SpendMonth => ({ month, totals: {}, byCategory: {} }));
   const index = new Map(months.map((m) => [m.month, m]));
   const use = new Map<string, number>();
+  let since = "";
 
   const add = (date: string, amount: number, currency: string, category: SpendCategory) => {
-    const m = index.get(date.slice(0, 7));
+    const month = /^\d{4}-\d{2}/.test(date) ? date.slice(0, 7) : "";
+    if (month && amount && (!since || month < since)) since = month;
+    const m = index.get(month);
     if (!m || !amount) return;
     const cur = currency || "LKR";
     m.totals[cur] = (m.totals[cur] ?? 0) + amount;
@@ -55,5 +63,5 @@ export async function spendingSummary(store: Store, today: string, count = 12): 
   for (const p of t.payments) add(p.paid_on ?? "", amountOf(p.amount), p.currency, types.get(p.obligation_id) ?? "CUSTOM");
   for (const i of t.invoices) add(i.purchase_date ?? "", amountOf(i.total), i.currency, "PURCHASE");
 
-  return { months, currencies: [...use.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c) };
+  return { months, currencies: [...use.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c), since };
 }

@@ -31,5 +31,16 @@ describe("spending summary", () => {
     expect(nov.byCategory.LKR).toEqual({ INSURANCE: 48500, CREDIT_CARD: 1500, PURCHASE: 120000 });
     expect(s.months.at(-2)!.totals).toEqual({ USD: 20 });
     expect(s.currencies).toEqual(["LKR", "USD"]);
+    expect(s.since).toBe("2025-01"); // tracked from the first record, even outside the window
+  });
+
+  it("says when tracking started, and nothing when there is nothing", async () => {
+    expect((await spendingSummary(store, "2026-12-16")).since).toBe("");
+    const [bill] = await store.insert("obligations", [{ type: "UTILITY", title: "CEB" }]);
+    await store.insert("payments", [
+      { obligation_id: bill.id, paid_on: "2026-10-05", amount: "0", currency: "LKR" }, // zero: not spending
+      { obligation_id: bill.id, paid_on: "2026-11-05", amount: "4500", currency: "LKR" },
+    ]);
+    expect((await spendingSummary(store, "2026-12-16")).since).toBe("2026-11");
   });
 });
