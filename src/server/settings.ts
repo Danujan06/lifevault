@@ -14,9 +14,10 @@ export type SettingKey =
   | "passkeys"
   | "lock_settings";
 
-export async function getSetting(key: SettingKey): Promise<string | null> {
+/** `fresh` skips the 30-second read cache: for checks that must see a change at once (revoking a key). */
+export async function getSetting(key: SettingKey, opts: { fresh?: boolean } = {}): Promise<string | null> {
   const store = await getStore();
-  const rows = await store.list("settings");
+  const rows = await store.list("settings", { fresh: opts.fresh });
   return rows.find((r) => r.key === key)?.value ?? null;
 }
 

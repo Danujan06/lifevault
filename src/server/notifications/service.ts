@@ -34,7 +34,8 @@ function hostOf(endpoint: string): string {
 }
 
 export interface DailyResult {
-  status: "SENT" | "NOTHING_DUE" | "ALREADY_RAN" | "NO_DEVICES" | "PUSH_OFF";
+  /** FAILED: there were items and devices, but no device accepted the push. */
+  status: "SENT" | "FAILED" | "NOTHING_DUE" | "ALREADY_RAN" | "NO_DEVICES" | "PUSH_OFF";
   itemCount: number;
   sent: number;
   failed: number;
@@ -163,14 +164,34 @@ export function createNotificationsService({ store, sender, today, minimal }: No
 
       const r = await broadcast(digestMessage(items, today, minimal));
       await store.update(LOG, log.id, { status: r.sent ? "SENT" : "FAILED", sent_at: new Date().toISOString() });
-      return { status: "SENT", itemCount: items.length, sent: r.sent, failed: r.failed, removed: r.removed };
+      return { status: r.sent ? "SENT" : "FAILED", itemCount: items.length, sent: r.sent, failed: r.failed, removed: r.removed };
     },
 
-    /** Records that a once-a-day job (e.g. the weekly backup) ran; false if it already did. */
+    /**
+     * Records that a once-a-day job (e.g. the weekly backup) is running; false if it already ran
+     * or is running. A claim marked failed (failClaim) doesn't count, so the job can try again.
+     */
     async claimOnce(key: string, channel: string): Promise<boolean> {
-      if ((await store.list(LOG)).some((l) => l.dedupe_key === key && l.channel === channel)) return false;
+      if ((await store.list(LOG)).some((l) => l.dedupe_key === key && l.channel === channel && l.status !== "FAILED")) return false;
       await store.insert(LOG, [{ dedupe_key: key, channel, sent_at: new Date().toISOString(), item_count: "0", status: "SENT" }]);
       return true;
+    },
+
+    /** Marks a claimed job as failed, so a later run (the same day or the next) tries again. */
+    async failClaim(key: string, channel: string): Promise<void> {
+      for (const l of (await store.list(LOG)).filter((x) => x.dedupe_key === key && x.channel === channel && x.status !== "FAILED")) {
+        await store.update(LOG, l.id, { status: "FAILED" });
+      }
+    },
+
+    /** The date (YYYY-MM-DD) of the last successful run of a "<date>:<job>" claim, or null. */
+    async lastSuccess(channel: string): Promise<string | null> {
+      const dates = (await store.list(LOG))
+        .filter((l) => l.channel === channel && l.status === "SENT")
+        .map((l) => l.dedupe_key.split(":")[0])
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .sort();
+      return dates.at(-1) ?? null;
     },
   };
 }

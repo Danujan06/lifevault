@@ -137,6 +137,26 @@ describe("daily run", () => {
     expect(await store.list("notification_log")).toEqual([]);
   });
 
+  it("reports FAILED when there were items and devices but no device got the push", async () => {
+    await svc().subscribe(sub("gone-device"));
+    expect(await svc().runDaily()).toMatchObject({ status: "FAILED", itemCount: 1, sent: 0, failed: 1 });
+    expect(await store.list("notification_log")).toMatchObject([{ dedupe_key: `${TODAY}:digest`, status: "FAILED" }]);
+  });
+
+  it("a once-a-day job that failed can be claimed again, and only successes count", async () => {
+    const s = svc();
+    expect(await s.lastSuccess("backup")).toBeNull();
+    expect(await s.claimOnce("2026-11-29:backup", "backup")).toBe(true);
+    expect(await s.claimOnce("2026-11-29:backup", "backup")).toBe(false);
+    expect(await s.lastSuccess("backup")).toBe("2026-11-29");
+
+    expect(await s.claimOnce("2026-12-06:backup", "backup")).toBe(true);
+    await s.failClaim("2026-12-06:backup", "backup");
+    expect(await s.lastSuccess("backup")).toBe("2026-11-29");
+    expect(await s.claimOnce("2026-12-06:backup", "backup")).toBe(true); // same-day retry
+    expect(await s.lastSuccess("backup")).toBe("2026-12-06");
+  });
+
   it("drops subscriptions the push service says are gone, and ones that keep failing", async () => {
     await svc().subscribe(sub("gone-device"));
     await svc().subscribe(sub("ok"));

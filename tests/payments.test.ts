@@ -178,3 +178,29 @@ describe("planChanges", () => {
     expect(plan.updates).toEqual([{ id: "a", patch: { status: "CANCELLED" } }]);
   });
 });
+
+describe("paying twice at the same moment", () => {
+  it("saves one payment; the second request gets a conflict", async () => {
+    const o = await svc().createObligation(input());
+    const id = o.next!.id;
+    const pay = () => svc("2026-12-05").pay(id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false });
+    const results = await Promise.allSettled([pay(), pay()]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({ reason: { name: expect.stringMatching(/Conflict|Validation/) } });
+    expect((await store.list("payments")).filter((p) => p.due_item_id === id)).toHaveLength(1);
+  });
+
+  it("opens the item again if saving the payment fails", async () => {
+    const o = await svc().createObligation(input());
+    const id = o.next!.id;
+    const insert = store.insert.bind(store);
+    store.insert = async (table, rows) => {
+      if (table === "payments") throw new Error("Sheets is down");
+      return insert(table, rows);
+    };
+    await expect(svc("2026-12-05").pay(id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false })).rejects.toThrow("Sheets is down");
+    store.insert = insert;
+    expect((await store.get("due_items", id))!.status).toBe("OPEN");
+  });
+});
+

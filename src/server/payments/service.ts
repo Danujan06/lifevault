@@ -340,18 +340,26 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
       if (input.paidOn > today) throw new ValidationError("The payment date can't be in the future");
       if (Number(input.amount) <= 0) throw new ValidationError("Enter the amount you paid");
       guardNotes([input.note], input.acknowledgeWarnings);
-      const [p] = await store.insert(P, [
-        {
-          due_item_id: id,
-          obligation_id: d.source_type === "OBLIGATION" ? d.source_id : "",
-          paid_on: input.paidOn,
-          amount: input.amount,
-          currency: d.currency || "LKR",
-          note: input.note,
-        },
-      ]);
-      await store.update(D, id, { status: "DONE", resolved_at: new Date().toISOString(), snoozed_until: "" });
-      return toPaymentDTO(p, []);
+      // Close the item first, and only if nobody changed it since we read it: a double tap, a
+      // retry or a second device then gets a conflict instead of saving a second payment.
+      await store.update(D, id, { status: "DONE", resolved_at: new Date().toISOString(), snoozed_until: "" }, d.updated_at);
+      try {
+        const [p] = await store.insert(P, [
+          {
+            due_item_id: id,
+            obligation_id: d.source_type === "OBLIGATION" ? d.source_id : "",
+            paid_on: input.paidOn,
+            amount: input.amount,
+            currency: d.currency || "LKR",
+            note: input.note,
+          },
+        ]);
+        return toPaymentDTO(p, []);
+      } catch (err) {
+        // The payment wasn't saved: open the item again so it can be paid.
+        await store.update(D, id, { status: "OPEN", resolved_at: "" });
+        throw err;
+      }
     },
 
     async resolve(id: string, status: "DONE" | "SKIPPED"): Promise<DueItemDTO> {

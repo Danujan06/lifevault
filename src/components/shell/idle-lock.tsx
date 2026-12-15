@@ -3,7 +3,8 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-const PING_EVERY_MS = 60_000;
+/** Ping at most every minute, and at least three times per idle period (the server slides the unlock cookie after a third of it). */
+const pingEveryMs = (idleMs: number) => Math.min(60_000, idleMs / 3);
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"] as const;
 
 export function lockNow(currentPath?: string) {
@@ -62,7 +63,7 @@ export function IdleLock({ idleMinutes, awaySeconds }: { idleMinutes: number; aw
         lockNow(pathRef.current);
         return;
       }
-      if (now - lastPing.current > PING_EVERY_MS && lastActivity.current > lastPing.current) {
+      if (now - lastPing.current > pingEveryMs(idleMs) && lastActivity.current > lastPing.current) {
         lastPing.current = now;
         const res = await fetch("/api/session/ping", { method: "POST", credentials: "same-origin" }).catch(() => null);
         if (res && res.status === 423) lockNow(pathRef.current);

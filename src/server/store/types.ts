@@ -16,6 +16,8 @@ export interface StoredRow extends RawRow {
 
 export interface ListOptions {
   includeDeleted?: boolean;
+  /** Skip the read cache (Sheets caches each table for 30 s per server instance). */
+  fresh?: boolean;
 }
 
 export interface Store {

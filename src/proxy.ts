@@ -15,7 +15,12 @@ const PUBLIC_PAGES = new Set(["/login", "/offline", "/privacy"]);
 const PUBLIC_API = ["/api/auth/", "/api/health", "/api/lock", "/api/dev/", "/api/cron/", "/api/ics/"];
 const SESSION_ONLY_PAGES = new Set(["/lock", "/setup-pin"]);
 const SESSION_ONLY_API = new Set(["/api/unlock", "/api/pin", "/api/passkeys/unlock-options", "/api/passkeys/unlock"]);
-const UNLOCK_REFRESH_AFTER_SECONDS = 60;
+/**
+ * Slide the unlock cookie once it is this old: a minute, or a third of the idle time if that is
+ * shorter. With a 1-minute auto-lock the cookie lasts 60 s, so waiting 60 s to refresh it meant
+ * it had always expired first and the app locked while in use.
+ */
+const unlockRefreshAfterSeconds = (idleMinutes: number) => Math.min(60, (idleMinutes * 60) / 3);
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -52,7 +57,8 @@ export async function proxy(req: NextRequest) {
       if (pathname !== "/") url.searchParams.set("next", pathname + req.nextUrl.search);
       return withSecurityHeaders(NextResponse.redirect(url, 303), nonce, secureReq);
     }
-    if (unlock && Date.now() / 1000 - unlock.iat > UNLOCK_REFRESH_AFTER_SECONDS) {
+    const idleMinutes = unlock?.idle ?? (Number(process.env.LV_PIN_IDLE_MINUTES ?? "5") || 5);
+    if (unlock && Date.now() / 1000 - unlock.iat > unlockRefreshAfterSeconds(idleMinutes)) {
       unlockRefresh = { sid: session.sid, idle: unlock.idle };
     }
   }
