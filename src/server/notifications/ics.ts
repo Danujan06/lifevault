@@ -10,8 +10,13 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+/** The shape of a link token (checked before anything is read). */
+export function looksLikeIcsToken(token: string): boolean {
+  return /^[A-Za-z0-9_-]{43}$/.test(token);
+}
+
 export function tokenMatches(token: string, storedHash: string | null): boolean {
-  if (!storedHash || !/^[A-Za-z0-9_-]{43}$/.test(token)) return false;
+  if (!storedHash || !looksLikeIcsToken(token)) return false;
   const a = Buffer.from(hashToken(token), "hex");
   const b = Buffer.from(storedHash, "hex");
   return a.length === b.length && timingSafeEqual(a, b);

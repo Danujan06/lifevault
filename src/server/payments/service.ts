@@ -348,9 +348,12 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
       // (Sheets can't do this atomically, so two requests on two server instances within one
       // round trip can still both pass; Undo removes the extra payment.)
       await store.update(D, id, { status: "DONE", resolved_at: new Date().toISOString(), snoozed_until: "" }, d.updated_at);
+      // Our own id, so after an error we can tell whether the payment was saved anyway.
+      const paymentId = randomUUID();
       try {
         const [p] = await store.insert(P, [
           {
+            id: paymentId,
             due_item_id: id,
             obligation_id: d.source_type === "OBLIGATION" ? d.source_id : "",
             paid_on: input.paidOn,
@@ -361,7 +364,11 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
         ]);
         return toPaymentDTO(p, []);
       } catch (err) {
-        // The payment wasn't saved: open the item again so it can be paid.
+        // Google can save the row and still answer with an error. Only if the payment really
+        // isn't there, open the item again so it can be paid (reopening a paid item would
+        // invite a second payment).
+        const saved = (await store.list(P, { fresh: true }).catch(() => [] as StoredRow[])).find((r) => r.id === paymentId);
+        if (saved) return toPaymentDTO(saved, []);
         await store.update(D, id, { status: "OPEN", resolved_at: "", snoozed_until: d.snoozed_until ?? "" });
         throw err;
       }

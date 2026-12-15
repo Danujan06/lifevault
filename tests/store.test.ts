@@ -94,6 +94,47 @@ describe("SheetsStore specifics", () => {
     await store.ensureSchema();
   });
 
+  const googleError = (code: number) => Object.assign(new Error(`HTTP ${code}`), { code });
+
+  it("an append Google applied but answered with an error isn't added twice", async () => {
+    const append = api.appendValues.bind(api);
+    let calls = 0;
+    api.appendValues = async (range, values) => {
+      calls++;
+      await append(range, values);
+      if (calls === 1) throw googleError(503);
+    };
+    const [row] = await store.insert("settings", [{ key: "k", value: "v" }]);
+    expect(calls).toBe(1);
+    expect((await store.list("settings")).filter((r) => r.id === row.id)).toHaveLength(1);
+  });
+
+  it("an append that really failed is retried once it's clear the rows aren't there", async () => {
+    const append = api.appendValues.bind(api);
+    let calls = 0;
+    api.appendValues = async (range, values) => {
+      calls++;
+      if (calls === 1) throw googleError(503);
+      await append(range, values);
+    };
+    const [row] = await store.insert("settings", [{ key: "k", value: "v" }]);
+    expect(calls).toBe(2);
+    expect((await store.list("settings")).filter((r) => r.id === row.id)).toHaveLength(1);
+  });
+
+  it("a lost response that isn't retryable still succeeds if the rows were saved, and fails if not", async () => {
+    const append = api.appendValues.bind(api);
+    api.appendValues = async (range, values) => {
+      await append(range, values);
+      throw new Error("socket hang up");
+    };
+    await expect(store.insert("settings", [{ key: "a", value: "1" }])).resolves.toHaveLength(1);
+    api.appendValues = async () => {
+      throw new Error("socket hang up");
+    };
+    await expect(store.insert("settings", [{ key: "b", value: "2" }])).rejects.toThrow("socket hang up");
+  });
+
   it("creates every tab with its header row and records the schema version", async () => {
     expect(api.rows("settings")[0]).toEqual(columnsFor("settings"));
     expect(api.rows("audit_log")[0]).toEqual(columnsFor("audit_log"));

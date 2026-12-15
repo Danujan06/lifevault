@@ -62,15 +62,17 @@ export class GoogleSheetsApi implements SheetsApi {
     );
   }
 
+  /**
+   * Not retried here: an append Google applied but answered with an error would be added twice.
+   * SheetsStore.insert retries it only after checking the rows aren't already there.
+   */
   async appendValues(range: string, values: string[][]): Promise<void> {
-    await withRetry(() =>
-      this.sheets.spreadsheets.values.append({
-        spreadsheetId: this.spreadsheetId,
-        range,
-        valueInputOption: "RAW",
-        insertDataOption: "INSERT_ROWS",
-        requestBody: { values },
-      }),
-    );
+    await this.sheets.spreadsheets.values.append({
+      spreadsheetId: this.spreadsheetId,
+      range,
+      valueInputOption: "RAW",
+      insertDataOption: "INSERT_ROWS",
+      requestBody: { values },
+    });
   }
 }
