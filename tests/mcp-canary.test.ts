@@ -41,7 +41,7 @@ let store: MemoryStore;
 const ring = parseKeyring(`k1:${randomBytes(32).toString("base64")}`, "k1");
 
 /** Everything allowed unless a test says otherwise, so the canary covers every kind of item. */
-const ALL: McpCategories = { bills: true, documents: true, purchases: true, todos: true, memos: true };
+const ALL: McpCategories = { bills: true, purchases: true, todos: true, memos: true };
 
 async function connect(minimal = false, categories: McpCategories = ALL, over: Partial<McpDeps> = {}) {
   const calls: McpCall[] = [];
@@ -109,8 +109,9 @@ describe("Claude connector never returns secrets", () => {
       expect(outputs.length).toBeGreaterThan(0);
 
       const all = outputs.map((o) => o.text).join("\n");
-      // The seeded items do come through, by title.
-      expect(all).toContain("Passport");
+      // The seeded items come through by title, except the vault document, which never does.
+      expect(all).not.toContain("Passport");
+      expect(all).not.toContain("Immigration");
       expect(all).toContain("Locker");
       expect(all).toContain("Electricity");
 
@@ -136,17 +137,23 @@ describe("Claude connector never returns secrets", () => {
     expect(calls[0].redactions).toBeGreaterThan(0);
   });
 
-  it("hides the kinds of items the user switched off, and memos by default", async () => {
+  it("hides the kinds of items the user switched off; memos show by default; the vault never", async () => {
     const { client } = await connect(false, DEFAULT_MCP_CATEGORIES);
     const [out] = await callAll(client);
-    expect(out.text).toContain("Passport");
     expect(out.text).toContain("Electricity");
-    expect(out.text).not.toContain("Locker");
+    expect(out.text).toContain("Locker");
+    expect(out.text).not.toContain("Passport");
 
-    const { client: c2 } = await connect(false, { ...DEFAULT_MCP_CATEGORIES, bills: false, documents: false });
+    const { client: c2 } = await connect(false, { ...DEFAULT_MCP_CATEGORIES, bills: false, memos: false });
     const [out2] = await callAll(c2);
     expect(out2.text).not.toContain("Electricity");
-    expect(out2.text).not.toContain("Passport");
+    expect(out2.text).not.toContain("Locker");
+  });
+
+  it("even a stored setting that tries to switch the vault on shares nothing from it", async () => {
+    const { client } = await connect(false, { ...ALL, documents: true } as McpCategories);
+    const [out] = await callAll(client);
+    expect(out.text).not.toContain("Passport");
   });
 
   it("a failing tool gives Claude a generic message, never the error's text", async () => {

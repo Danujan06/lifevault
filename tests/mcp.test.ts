@@ -128,17 +128,21 @@ describe("scanOutgoing: words that mark a secret", () => {
 
 describe("categories", () => {
   it("maps timeline items to categories", () => {
-    expect(categoryOf({ sourceKind: "DOCUMENT" })).toBe("documents");
-    expect(categoryOf({ sourceKind: "PURCHASE" })).toBe("purchases");
-    expect(categoryOf({ sourceKind: "TASK" })).toBe("todos");
-    expect(categoryOf({ sourceKind: "MEMO" })).toBe("memos");
-    expect(categoryOf({ sourceKind: "UTILITY" })).toBe("bills");
+    expect(categoryOf({ sourceKind: "DOCUMENT", sourceType: "VAULT_EXPIRY" })).toBeNull();
+    expect(categoryOf({ sourceKind: "DOCUMENT", sourceType: "OBLIGATION" })).toBeNull();
+    expect(categoryOf({ sourceKind: "UTILITY", sourceType: "VAULT_EXPIRY" })).toBeNull();
+    expect(categoryOf({ sourceKind: "PURCHASE", sourceType: "WARRANTY" })).toBe("purchases");
+    expect(categoryOf({ sourceKind: "TASK", sourceType: "TASK" })).toBe("todos");
+    expect(categoryOf({ sourceKind: "MEMO", sourceType: "MEMO" })).toBe("memos");
+    expect(categoryOf({ sourceKind: "UTILITY", sourceType: "OBLIGATION" })).toBe("bills");
   });
-  it("defaults to everything but memos, and survives bad stored values", () => {
-    expect(DEFAULT_MCP_CATEGORIES.memos).toBe(false);
+  it("defaults to everything on, has no vault category, and survives bad stored values", () => {
+    expect(DEFAULT_MCP_CATEGORIES).toEqual({ bills: true, purchases: true, todos: true, memos: true });
+    // An old saved setting that switched documents on is ignored: the vault can't be turned on.
+    expect(parseCategories('{"documents":true}')).toEqual(DEFAULT_MCP_CATEGORIES);
     expect(parseCategories(null)).toEqual(DEFAULT_MCP_CATEGORIES);
     expect(parseCategories("not json")).toEqual(DEFAULT_MCP_CATEGORIES);
-    expect(parseCategories('{"memos":true,"bills":"yes"}')).toEqual({ ...DEFAULT_MCP_CATEGORIES, memos: true });
+    expect(parseCategories('{"memos":false,"bills":"yes"}')).toEqual({ ...DEFAULT_MCP_CATEGORIES, memos: false });
   });
 });
 

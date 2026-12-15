@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { errorMessage } from "@/features/vault/api";
 
-type Category = "bills" | "documents" | "purchases" | "todos" | "memos";
+type Category = "bills" | "purchases" | "todos" | "memos";
 type Categories = Record<Category, boolean>;
 
 interface ClaudeStatus {
@@ -27,10 +27,9 @@ interface ClaudeStatus {
 
 const CATEGORY_LABELS: { key: Category; label: string; hint: string }[] = [
   { key: "bills", label: "Bills and renewals", hint: "Utilities, loans, insurance, subscriptions" },
-  { key: "documents", label: "Document expiries", hint: "Titles of vault records, never their secure fields or files" },
   { key: "purchases", label: "Warranties and returns", hint: "Purchase item names and stores" },
   { key: "todos", label: "To-dos", hint: "To-do titles" },
-  { key: "memos", label: "Memos", hint: "Memo titles (off by default: memos hold the most free text)" },
+  { key: "memos", label: "Memos", hint: "Memo titles, never the secure text" },
 ];
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -107,8 +106,8 @@ export function ClaudeCard() {
         <CardTitle>Claude</CardTitle>
         <CardDescription>
           Ask Claude (claude.ai, the Claude apps, Duet, Claude Code) what&apos;s due. Claude can read titles, dates and amounts of the kinds of items you
-          allow below (no amounts with minimal notifications on). It can never see secure fields, secure notes, PINs or attachments, and it can&apos;t change
-          anything. Don&apos;t type passwords or PINs into titles.
+          allow below (no amounts with minimal notifications on). It can never see anything from your vault (documents, secret numbers,
+          files), secure memo text, PINs or attachments, and it can&apos;t change anything. Don&apos;t type passwords or PINs into titles.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
