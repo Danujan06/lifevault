@@ -17,6 +17,7 @@ import { addFaceId, biometricName, canUseFaceId, devicePasskeyId, forgetDevicePa
 import { formatIsoDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CalendarFeedCard } from "@/features/notifications/calendar-feed-card";
+import { ClaudeCard } from "@/features/claude/claude-card";
 import { NotificationsCard } from "@/features/notifications/notifications-card";
 import { ExportCard } from "@/features/export/export-card";
 
@@ -75,10 +76,11 @@ export function SettingsClient({ email, storeKind, timezone, currency }: Props) 
       <details className="group" data-testid="advanced-settings">
         <summary className="text-muted-foreground hover:text-foreground flex h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium">
           <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
-          Advanced: calendar feed
+          Advanced: calendar feed and Claude
         </summary>
-        <div className="pt-2">
+        <div className="space-y-4 pt-2">
           <CalendarFeedCard />
+          <ClaudeCard />
         </div>
       </details>
       <Card>

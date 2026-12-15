@@ -12,7 +12,12 @@ export type SettingKey =
   | "ics_token_hash"
   | "ics_created_at"
   | "passkeys"
-  | "lock_settings";
+  | "lock_settings"
+  | "mcp_key_hash"
+  | "mcp_key_created_at"
+  | "mcp_last_used_at"
+  | "mcp_categories"
+  | "mcp_activity";
 
 /** `fresh` skips the 30-second read cache: for checks that must see a change at once (revoking a key). */
 export async function getSetting(key: SettingKey, opts: { fresh?: boolean } = {}): Promise<string | null> {

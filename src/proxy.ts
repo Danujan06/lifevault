@@ -11,8 +11,11 @@ import { signUnlock, verifySession, verifyUnlock } from "@/server/auth/tokens";
  */
 
 const PUBLIC_PAGES = new Set(["/login", "/offline", "/privacy"]);
-// /api/cron/* checks CRON_SECRET itself; /api/ics/<token> is authorised by its secret token.
+// /api/cron/* checks CRON_SECRET itself; /api/ics/<token> is authorised by its secret token;
 const PUBLIC_API = ["/api/auth/", "/api/health", "/api/lock", "/api/dev/", "/api/cron/", "/api/ics/"];
+// /api/mcp (Claude connector) checks its bearer key itself. Exact path only, so nothing added
+// under it later becomes public by accident.
+const PUBLIC_API_EXACT = new Set(["/api/mcp"]);
 const SESSION_ONLY_PAGES = new Set(["/lock", "/setup-pin"]);
 const SESSION_ONLY_API = new Set(["/api/unlock", "/api/pin", "/api/passkeys/unlock-options", "/api/passkeys/unlock"]);
 /**
@@ -32,11 +35,12 @@ export async function proxy(req: NextRequest) {
     withSecurityHeaders(NextResponse.json({ error: { code, message } }, { status }), nonce, secureReq);
 
   // /api/lock is exempt: locking is always harmless and must work from keepalive/beacon calls.
-  if (isApi && pathname !== "/api/lock" && !["GET", "HEAD", "OPTIONS"].includes(req.method) && !originAllowed(req)) {
+  // /api/mcp is exempt: Claude calls it server-to-server with a bearer key and no cookies.
+  if (isApi && pathname !== "/api/lock" && pathname !== "/api/mcp" && !["GET", "HEAD", "OPTIONS"].includes(req.method) && !originAllowed(req)) {
     return deny(403, "FORBIDDEN", "Cross-origin request blocked");
   }
 
-  const isPublic = isApi ? PUBLIC_API.some((p) => pathname.startsWith(p)) : PUBLIC_PAGES.has(pathname);
+  const isPublic = isApi ? PUBLIC_API_EXACT.has(pathname) || PUBLIC_API.some((p) => pathname.startsWith(p)) : PUBLIC_PAGES.has(pathname);
   const secret = process.env.LV_SESSION_SECRET;
 
   let unlockRefresh: { sid: string; idle: number | null } | null = null;
