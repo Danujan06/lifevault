@@ -22,7 +22,7 @@ const body = z.object({ pin: z.string().max(12), includeSecrets: z.boolean().def
 export const POST = route(async (req: NextRequest) => {
   await requireApi(req);
   const { pin, includeSecrets } = body.parse(await readJson(req));
-  const denied = await pinGate(req, true, pin, "export", "Enter your PIN to export");
+  const denied = await pinGate(req, true, pin, "export", { missingPinMessage: "Enter your PIN to export" });
   if (denied) return denied;
 
   const [v, m, p, pu, t, store] = await Promise.all([vault(), memos(), payments(), purchases(), tasks(), getStore()]);

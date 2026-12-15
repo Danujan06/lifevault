@@ -10,7 +10,12 @@ export const POST = route(async (req: NextRequest) => {
   const { session } = await requireApi(req);
   const { pin } = z.object({ pin: z.string().max(12) }).parse(await readJson(req));
   // Counts towards the same lockout as the lock screen.
-  const denied = await pinGate(req, true, pin, "passkey", "Enter your PIN");
+  const denied = await pinGate(req, true, pin, "passkey", {
+    missingPinMessage: "Enter your PIN",
+    wrongPinMessage: "PIN is wrong",
+    deniedAction: "pin.failed",
+    entityType: "passkey",
+  });
   if (denied) return denied;
   const res = NextResponse.json({});
   const options = await registrationOptions(req, res, session);

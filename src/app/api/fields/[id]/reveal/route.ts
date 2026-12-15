@@ -13,7 +13,7 @@ export const POST = route(async (req: NextRequest, ctx: RouteContext<"/api/field
   const { pin, passkey, purpose } = await parseReveal(req);
   const v = await vault();
   const field = await v.getField(id);
-  const denied = await pinGate(req, field.requirePin, pin, id, undefined, passkey);
+  const denied = await pinGate(req, field.requirePin, pin, id, { passkey });
   if (denied) return denied;
   const value = await v.revealField(id);
   await audit(purpose === "copy" ? "secret.copy" : "secret.reveal", auditContextFrom(req), {

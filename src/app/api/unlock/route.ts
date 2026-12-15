@@ -3,8 +3,9 @@ import { z } from "zod";
 import { audit, auditContextFrom } from "@/server/audit";
 import { isSecureUrl } from "@/server/auth/cookies";
 import { attemptPin } from "@/server/auth/pin";
-import { authState, clearAll, setUnlocked } from "@/server/auth/session";
-import { ApiError, jsonError, readJson, route } from "@/server/http";
+import { authState, setUnlocked } from "@/server/auth/session";
+import { ApiError, readJson, route } from "@/server/http";
+import { pinFailureResponse } from "@/server/vault/reveal";
 
 const body = z.object({ pin: z.string().max(12) });
 
@@ -22,12 +23,6 @@ export const POST = route(async (req: NextRequest) => {
     await setUnlocked(res, state.session.sid, isSecureUrl(req.nextUrl), req.headers.get("user-agent"));
     return res;
   }
-  if (result.lockedOut) {
-    await audit("pin.lockout", ctx);
-    const res = jsonError(401, "SIGNED_OUT", "Too many wrong PINs. Sign in again.");
-    clearAll(res);
-    return res;
-  }
-  await audit("pin.failed", ctx);
-  return jsonError(400, "WRONG_PIN", "Wrong PIN", { attemptsLeft: result.attemptsLeft });
+  if (result.reason === "wrong") await audit("pin.failed", ctx);
+  return pinFailureResponse(result, ctx);
 });

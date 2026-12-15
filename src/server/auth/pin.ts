@@ -2,6 +2,7 @@ import "server-only";
 import { hash, verify, type Algorithm } from "@node-rs/argon2";
 import { getSetting, setSetting } from "@/server/settings";
 import { getStore } from "@/server/store";
+import { ConflictError } from "@/server/store/types";
 
 export const PIN_RE = /^\d{4,6}$/;
 export const MAX_PIN_ATTEMPTS = 5;
@@ -37,7 +38,14 @@ async function pinMatches(pin: string, stored: string | null): Promise<boolean> 
   }
 }
 
-export type UnlockResult = { ok: true } | { ok: false; lockedOut: boolean; attemptsLeft: number };
+export type UnlockResult =
+  | { ok: true }
+  /** Wrong PIN. `lockedOut`: it was the last allowed try and every session is now signed out. */
+  | { ok: false; reason: "wrong"; lockedOut: boolean; attemptsLeft: number }
+  /** This session was signed out elsewhere (a lockout or "sign out everywhere"). Nothing was checked. */
+  | { ok: false; reason: "revoked" }
+  /** Another attempt was being counted at the same moment. The PIN was not checked. */
+  | { ok: false; reason: "retry" };
 
 /**
  * Attempts on this server instance run one at a time, so a burst of parallel guesses can't all
@@ -50,6 +58,9 @@ function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** How many times one attempt re-reads after losing a race to another attempt (on another instance). */
+const COUNT_TRIES = 2;
+
 /**
  * Verifies a PIN typed by the user and counts it towards the lockout. After MAX_PIN_ATTEMPTS
  * failures every session is revoked by bumping the epoch.
@@ -57,35 +68,49 @@ function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
  * Race-safe against parallel guessing:
  *  - the failure count and session epoch are read fresh (never from the 30-second cache), so
  *    other server instances' failures and a lockout elsewhere are seen at once;
- *  - the attempt is counted BEFORE the PIN is checked, and the write is conditional on the row
- *    not having changed since that read: if another attempt got in between (on another
- *    instance), this one fails with ConflictError without the PIN ever being checked;
+ *  - the attempt is counted BEFORE the PIN is checked, with a write that fails if the count row
+ *    changed since that read; then it reads again, and after COUNT_TRIES lost races it gives up
+ *    with "retry" without the PIN ever being checked;
  *  - a correct PIN clears the count afterwards.
  * `sessionEpoch` is the caller's session epoch: a session revoked elsewhere gets no attempts.
  */
 export function attemptPin(pin: string, sessionEpoch: string): Promise<UnlockResult> {
   return oneAtATime(async () => {
     const store = await getStore();
-    const settings = await store.list("settings", { fresh: true });
-    const value = (key: string) => settings.find((r) => r.key === key)?.value ?? null;
-    if ((value("session_epoch") ?? "0") !== sessionEpoch) return { ok: false, lockedOut: true, attemptsLeft: 0 };
+    for (let i = 0; i < COUNT_TRIES; i++) {
+      const settings = await store.list("settings", { fresh: true });
+      const value = (key: string) => settings.find((r) => r.key === key)?.value ?? null;
+      if ((value("session_epoch") ?? "0") !== sessionEpoch) return { ok: false, reason: "revoked" };
 
-    const row = settings.find((r) => r.key === "pin_failed_count");
-    const failed = (Number(row?.value ?? "0") || 0) + 1;
-    // Throws ConflictError if the row changed since the read above: the PIN is then not checked.
-    if (row) await store.update("settings", row.id, { value: String(failed) }, row.updated_at);
-    else await store.insert("settings", [{ key: "pin_failed_count", value: String(failed) }]);
+      const row = settings.find((r) => r.key === "pin_failed_count");
+      if (!row) {
+        // setPin always creates the row; it can only be missing after a hand edit of the sheet.
+        // An insert can't be made conditional, so create it and count from the next read.
+        await store.insert("settings", [{ key: "pin_failed_count", value: "0" }]);
+        continue;
+      }
+      const failed = (Number(row.value) || 0) + 1;
+      try {
+        await store.update("settings", row.id, { value: String(failed) }, row.updated_at);
+      } catch (err) {
+        if (err instanceof ConflictError) continue; // another attempt counted first: read again
+        throw err;
+      }
 
-    if (await pinMatches(pin, value("pin_hash"))) {
-      await setSetting("pin_failed_count", "0");
-      return { ok: true };
+      if (await pinMatches(pin, value("pin_hash"))) {
+        await setSetting("pin_failed_count", "0");
+        return { ok: true };
+      }
+      if (failed >= MAX_PIN_ATTEMPTS) {
+        // Sign out first: if the reset below then fails, the sessions are still revoked
+        // (the other way round, a failed revoke would leave a fresh count of 5 tries).
+        await revokeAllSessions();
+        await setSetting("pin_failed_count", "0");
+        return { ok: false, reason: "wrong", lockedOut: true, attemptsLeft: 0 };
+      }
+      return { ok: false, reason: "wrong", lockedOut: false, attemptsLeft: MAX_PIN_ATTEMPTS - failed };
     }
-    if (failed >= MAX_PIN_ATTEMPTS) {
-      await setSetting("pin_failed_count", "0");
-      await revokeAllSessions();
-      return { ok: false, lockedOut: true, attemptsLeft: 0 };
-    }
-    return { ok: false, lockedOut: false, attemptsLeft: MAX_PIN_ATTEMPTS - failed };
+    return { ok: false, reason: "retry" };
   });
 }
 

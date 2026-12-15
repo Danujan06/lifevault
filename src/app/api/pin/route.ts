@@ -22,8 +22,13 @@ export const PUT = route(async (req: NextRequest) => {
 
   if (state.pinSet) {
     if (!state.unlocked) throw new ApiError(423, "LOCKED", "App is locked");
+    if (!currentPin) throw new ApiError(400, "WRONG_PIN", "Current PIN is wrong");
     // Counts towards the same lockout as the lock screen.
-    const denied = await pinGate(req, true, currentPin, "pin", "Enter your current PIN");
+    const denied = await pinGate(req, true, currentPin, "pin", {
+      wrongPinMessage: "Current PIN is wrong",
+      deniedAction: "pin.failed",
+      entityType: "pin",
+    });
     if (denied) return denied;
   }
   await setPin(pin);
