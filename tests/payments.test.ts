@@ -193,6 +193,7 @@ describe("paying twice at the same moment", () => {
   it("opens the item again if saving the payment fails", async () => {
     const o = await svc().createObligation(input());
     const id = o.next!.id;
+    await svc().snooze(id, "2026-12-01");
     const insert = store.insert.bind(store);
     store.insert = async (table, rows) => {
       if (table === "payments") throw new Error("Sheets is down");
@@ -200,7 +201,7 @@ describe("paying twice at the same moment", () => {
     };
     await expect(svc("2026-12-05").pay(id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false })).rejects.toThrow("Sheets is down");
     store.insert = insert;
-    expect((await store.get("due_items", id))!.status).toBe("OPEN");
+    expect((await store.get("due_items", id))!).toMatchObject({ status: "OPEN", snoozed_until: "2026-12-01" });
   });
 });
 

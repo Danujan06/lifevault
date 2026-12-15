@@ -48,6 +48,7 @@ export const GET = route(async (req: NextRequest) => {
       try {
         const r = await backupSpreadsheet(driveClient(), e.LV_SPREADSHEET_ID, e.LV_DRIVE_FOLDER_ID, today);
         backup = "done";
+        await svc.completeClaim(`${today}:backup`, "backup");
         await audit("backup.weekly", auditContextFrom(req), { detail: `trashed ${r.trashed} old` });
       } catch (err) {
         backup = "failed";

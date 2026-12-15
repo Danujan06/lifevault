@@ -8,6 +8,8 @@ const SUBS = "push_subscriptions";
 const LOG = "notification_log";
 /** A subscription that fails this many times in a row (not 404/410) is dropped. */
 export const MAX_FAILURES = 5;
+/** A once-a-day job still RUNNING after this long was cut off (serverless time limit): try again. */
+export const STALE_CLAIM_MS = 15 * 60_000;
 
 export interface DeviceDTO {
   id: string;
@@ -104,6 +106,12 @@ export function createNotificationsService({ store, sender, today, minimal }: No
     );
   }
 
+  async function setClaimStatus(key: string, channel: string, status: "SENT" | "FAILED") {
+    for (const l of (await store.list(LOG)).filter((x) => x.dedupe_key === key && x.channel === channel && x.status === "RUNNING")) {
+      await store.update(LOG, l.id, { status });
+    }
+  }
+
   return {
     async listDevices(): Promise<DeviceDTO[]> {
       return (await store.list(SUBS)).map(toDevice).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -168,20 +176,26 @@ export function createNotificationsService({ store, sender, today, minimal }: No
     },
 
     /**
-     * Records that a once-a-day job (e.g. the weekly backup) is running; false if it already ran
-     * or is running. A claim marked failed (failClaim) doesn't count, so the job can try again.
+     * Claims a once-a-day job (e.g. the weekly backup); false if it already succeeded today or is
+     * running. The claim is RUNNING until completeClaim marks it SENT. A failed claim, or one
+     * still RUNNING after STALE_CLAIM_MS (the run was cut off), doesn't block another try.
      */
-    async claimOnce(key: string, channel: string): Promise<boolean> {
-      if ((await store.list(LOG)).some((l) => l.dedupe_key === key && l.channel === channel && l.status !== "FAILED")) return false;
-      await store.insert(LOG, [{ dedupe_key: key, channel, sent_at: new Date().toISOString(), item_count: "0", status: "SENT" }]);
+    async claimOnce(key: string, channel: string, now = Date.now()): Promise<boolean> {
+      const blocking = (l: StoredRow) =>
+        l.status === "SENT" || (l.status === "RUNNING" && now - Date.parse(l.sent_at || "0") < STALE_CLAIM_MS);
+      if ((await store.list(LOG)).some((l) => l.dedupe_key === key && l.channel === channel && blocking(l))) return false;
+      await store.insert(LOG, [{ dedupe_key: key, channel, sent_at: new Date(now).toISOString(), item_count: "0", status: "RUNNING" }]);
       return true;
+    },
+
+    /** Marks a claimed job as done: it now counts for lastSuccess and blocks the rest of the day. */
+    async completeClaim(key: string, channel: string): Promise<void> {
+      await setClaimStatus(key, channel, "SENT");
     },
 
     /** Marks a claimed job as failed, so a later run (the same day or the next) tries again. */
     async failClaim(key: string, channel: string): Promise<void> {
-      for (const l of (await store.list(LOG)).filter((x) => x.dedupe_key === key && x.channel === channel && x.status !== "FAILED")) {
-        await store.update(LOG, l.id, { status: "FAILED" });
-      }
+      await setClaimStatus(key, channel, "FAILED");
     },
 
     /** The date (YYYY-MM-DD) of the last successful run of a "<date>:<job>" claim, or null. */

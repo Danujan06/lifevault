@@ -334,7 +334,10 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
     },
 
     async pay(id: string, input: { paidOn: string; amount: string; note: string; acknowledgeWarnings: boolean }): Promise<PaymentDTO> {
-      const d = await requireDue(id);
+      // Read fresh: the conditional update below compares with the sheet as it is now, so a
+      // cached copy changed on another server instance would give a false conflict.
+      const d = (await store.list(D, { fresh: true })).find((r) => r.id === id);
+      if (!d) throw new NotFoundError(D, id);
       if (d.status !== "OPEN") throw new ValidationError("This item is already resolved");
       if (d.kind !== "PAY" && d.kind !== "CONFIRM_DEBIT") throw new ValidationError("Use Done for this item");
       if (input.paidOn > today) throw new ValidationError("The payment date can't be in the future");
@@ -342,6 +345,8 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
       guardNotes([input.note], input.acknowledgeWarnings);
       // Close the item first, and only if nobody changed it since we read it: a double tap, a
       // retry or a second device then gets a conflict instead of saving a second payment.
+      // (Sheets can't do this atomically, so two requests on two server instances within one
+      // round trip can still both pass; Undo removes the extra payment.)
       await store.update(D, id, { status: "DONE", resolved_at: new Date().toISOString(), snoozed_until: "" }, d.updated_at);
       try {
         const [p] = await store.insert(P, [
@@ -357,7 +362,7 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
         return toPaymentDTO(p, []);
       } catch (err) {
         // The payment wasn't saved: open the item again so it can be paid.
-        await store.update(D, id, { status: "OPEN", resolved_at: "" });
+        await store.update(D, id, { status: "OPEN", resolved_at: "", snoozed_until: d.snoozed_until ?? "" });
         throw err;
       }
     },
