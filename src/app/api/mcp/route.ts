@@ -28,6 +28,13 @@ function unauthorized() {
   );
 }
 
+function turnedOff() {
+  return NextResponse.json(
+    { error: { code: "FORBIDDEN", message: "The Claude connector is turned off in LifeVault Settings." } },
+    { status: 403, headers: noStore },
+  );
+}
+
 function tooMany() {
   return NextResponse.json(
     { error: { code: "UNAVAILABLE", message: "Too many requests. Try again in a minute." } },
@@ -87,6 +94,13 @@ export const POST = route(async (req: NextRequest) => {
   if (!calls.hit("key", LIMITS.callsPerMinute)) {
     if (limitedAudit.ready()) await audit("mcp.limited", ctx, { detail: "calls" });
     return tooMany();
+  }
+
+  // The switch on the Settings card. Read after the fresh key check, so it is current on every
+  // instance: turning it off cuts Claude off at once, without throwing the key away.
+  if ((await getSetting("mcp_off")) === "1") {
+    if (deniedAudit.ready()) await audit("mcp.denied", ctx, { detail: "off" });
+    return turnedOff();
   }
 
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });

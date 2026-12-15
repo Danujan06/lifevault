@@ -27,6 +27,7 @@ export const GET = route(async (req: NextRequest) => {
     {
       connected,
       expired,
+      enabled: (await getSetting("mcp_off")) !== "1",
       createdAt,
       lastUsedAt,
       expiresAt: connected ? mcpKeyExpiresAt(createdAt, lastUsedAt) : "",
@@ -44,8 +45,15 @@ export const GET = route(async (req: NextRequest) => {
  */
 export const POST = route(async (req: NextRequest) => {
   await requireApi(req);
-  const rotating = Boolean(await getSetting("mcp_key_hash"));
+  // Fresh read first (it refreshes the cache for the reads below). An expired key that Claude
+  // hasn't called with since doesn't count as a live connection.
+  const rotating =
+    Boolean(await getSetting("mcp_key_hash", { fresh: true })) &&
+    !mcpKeyExpired(await getSetting("mcp_key_created_at"), await getSetting("mcp_last_used_at"));
   const key = newMcpKey();
+  // A brand-new connection starts switched on, as after Disconnect. (An expired key is cleared by
+  // the connector without touching the switch.) A new key for a live connection keeps the switch.
+  if (!rotating) await setSetting("mcp_off", "");
   await setSetting("mcp_key_hash", hashMcpKey(key));
   await setSetting("mcp_key_created_at", new Date().toISOString());
   await setSetting("mcp_last_used_at", "");
@@ -66,6 +74,20 @@ export const PUT = route(async (req: NextRequest) => {
   return NextResponse.json({ categories: clean }, { headers: noStore });
 });
 
+const enabledBody = z.object({ enabled: z.boolean() }).strict();
+
+/**
+ * PATCH: the on/off switch. Off refuses every call from Claude (403) but keeps the key, so turning
+ * it back on needs no new setup. Separate from Disconnect, which throws the key away.
+ */
+export const PATCH = route(async (req: NextRequest) => {
+  await requireApi(req);
+  const { enabled } = enabledBody.parse(await readJson(req));
+  await setSetting("mcp_off", enabled ? "" : "1");
+  await audit(enabled ? "mcp.enabled" : "mcp.disabled", auditContextFrom(req));
+  return NextResponse.json({ enabled }, { headers: noStore });
+});
+
 /** DELETE: disconnects Claude. Its next call gets 401. */
 export const DELETE = route(async (req: NextRequest) => {
   await requireApi(req);
@@ -73,6 +95,7 @@ export const DELETE = route(async (req: NextRequest) => {
   await setSetting("mcp_key_created_at", "");
   await setSetting("mcp_last_used_at", "");
   await setSetting("mcp_activity", "");
+  await setSetting("mcp_off", "");
   await audit("mcp.key.revoked", auditContextFrom(req));
   return NextResponse.json({ ok: true }, { headers: noStore });
 });

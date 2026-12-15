@@ -17,6 +17,7 @@ type Categories = Record<Category, boolean>;
 interface ClaudeStatus {
   connected: boolean;
   expired: boolean;
+  enabled: boolean;
   createdAt: string;
   lastUsedAt: string;
   expiresAt: string;
@@ -88,6 +89,18 @@ export function ClaudeCard() {
     await qc.invalidateQueries({ queryKey: claudeKey });
   }
 
+  async function setEnabled(enabled: boolean) {
+    if (!data) return;
+    qc.setQueryData<ClaudeStatus>(claudeKey, { ...data, enabled });
+    try {
+      await api("/api/settings/claude", { method: "PATCH", body: { enabled } });
+      toast.success(enabled ? "Claude can read LifeVault again" : "Claude is turned off");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+    await qc.invalidateQueries({ queryKey: claudeKey });
+  }
+
   async function revoke() {
     if (!confirm("Disconnect Claude? It loses access to LifeVault at once.")) return;
     try {
@@ -111,9 +124,33 @@ export function ClaudeCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
+        {connected && (
+          <div className="flex items-center justify-between gap-3 rounded-md border p-3" data-testid="claude-switch">
+            <span>
+              <span className="font-medium">Allow Claude to read LifeVault</span>
+              <span className="text-muted-foreground block text-xs">
+                {data!.enabled
+                  ? "On. Turn it off to cut Claude off at once and keep the key."
+                  : "Off. Claude can't read anything until you turn it back on. The key still expires after 30 days without use."}
+              </span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={data!.enabled}
+              aria-label="Allow Claude to read LifeVault"
+              onClick={() => setEnabled(!data!.enabled)}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                data!.enabled ? "bg-primary" : "bg-muted-foreground/30"
+              }`}
+            >
+              <span className={`bg-background inline-block size-5 rounded-full shadow transition-transform ${data!.enabled ? "translate-x-6" : "translate-x-1"}`} />
+            </button>
+          </div>
+        )}
         {connected && !fresh && (
           <p data-testid="claude-status">
-            Connected since {formatDate(data!.createdAt)}. {data!.lastUsedAt ? `Last used ${formatDate(data!.lastUsedAt)} at ${timeOf(data!.lastUsedAt)}.` : "Not used yet."} The key isn&apos;t
+            Connected since {formatDate(data!.createdAt)}{data!.enabled ? "" : ", but turned off for now"}. {data!.lastUsedAt ? `Last used ${formatDate(data!.lastUsedAt)} at ${timeOf(data!.lastUsedAt)}.` : "Not used yet."} The key isn&apos;t
             shown again; create a new one if you need it.
             {data!.expiresAt && (
               <span className="text-muted-foreground block text-xs">

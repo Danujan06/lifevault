@@ -69,7 +69,9 @@ export type AuditAction =
   | "mcp.key.expired"
   | "mcp.limited"
   | "mcp.failed"
-  | "mcp.categories";
+  | "mcp.categories"
+  | "mcp.enabled"
+  | "mcp.disabled";
 
 export interface AuditContext {
   ip?: string;
