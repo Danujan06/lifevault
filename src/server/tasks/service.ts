@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { findCardNumbers } from "@/lib/card-guard";
+import { todayIso } from "@/lib/format";
+import { diffDays } from "@/server/reminders/dates";
 import { materialise } from "@/server/reminders/materialise";
 import { TASK_REPEATS, type TaskRepeat } from "@/server/reminders/specs";
 import { NotFoundError, type Store, type StoredRow } from "@/server/store/types";
@@ -7,6 +9,18 @@ import { NeedsConfirmationError } from "@/server/vault/errors";
 import type { TaskDTO, TaskInput } from "./model";
 
 const T = "tasks";
+const D = "due_items";
+
+/** A one-off to-do that was done (or skipped) this many days ago leaves the list and is deleted. */
+export const FINISHED_KEEP_DAYS = 3;
+/** Most to-dos one daily run deletes, so a backlog can't eat the Sheets quota or the job's time. */
+export const PURGE_PER_RUN = 20;
+
+/** The Sri Lanka date an ISO timestamp falls on ("" if it isn't one), to compare with `today`. */
+function localDate(iso: string | undefined): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isNaN(t) ? "" : todayIso(new Date(t));
+}
 
 const nums = (v: string) =>
   (v ? v.split(",") : [])
@@ -60,6 +74,21 @@ export function createTasksService({ store, today }: { store: Store; today: stri
     return toDTO(r, t.due_items);
   }
 
+  /**
+   * One-off to-dos that were finished at least FINISHED_KEEP_DAYS ago: nothing open, and the
+   * last occurrence done or skipped that long ago. Repeating to-dos never finish this way.
+   */
+  function finishedLongAgo(r: StoredRow, dues: StoredRow[]): StoredRow[] | null {
+    if (((TASK_REPEATS as readonly string[]).includes(r.repeat) ? r.repeat : "NONE") !== "NONE") return null;
+    const mine = dues.filter((d) => d.source_type === "TASK" && d.source_id === r.id);
+    if (!mine.length || mine.some((d) => d.status === "OPEN")) return null;
+    const resolved = mine.filter((d) => d.status === "DONE" || d.status === "SKIPPED");
+    if (!resolved.length) return null;
+    const last = resolved.map((d) => localDate(d.resolved_at)).sort().at(-1) ?? "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(last) || diffDays(last, today) < FINISHED_KEEP_DAYS) return null;
+    return mine;
+  }
+
   async function requireTask(id: string) {
     const r = await store.get(T, id);
     if (!r || r.deleted_at) throw new NotFoundError(T, id);
@@ -67,10 +96,11 @@ export function createTasksService({ store, today }: { store: Store; today: stri
   }
 
   return {
-    /** Soonest next date first; finished one-offs last. */
+    /** Soonest next date first; finished one-offs last, and gone once finished 3+ days ago. */
     async listTasks(): Promise<TaskDTO[]> {
       const t = await store.batchList([T, "due_items"]);
       return t[T]
+        .filter((r) => !finishedLongAgo(r, t.due_items))
         .map((r) => toDTO(r, t.due_items))
         .sort((a, b) => (a.next?.dueDate ?? "9999").localeCompare(b.next?.dueDate ?? "9999") || a.title.localeCompare(b.title));
     },
@@ -91,6 +121,28 @@ export function createTasksService({ store, today }: { store: Store; today: stri
       await store.update(T, id, row(input), expectedUpdatedAt);
       await materialise(store, today, { sourceIds: [id] });
       return one(id);
+    },
+
+    /**
+     * Deletes one-off to-dos finished at least FINISHED_KEEP_DAYS ago, with their done
+     * occurrences, so they leave the calendar and history too. Run by the daily job.
+     * At most `limit` per run; later runs finish a backlog. Returns how many to-dos were deleted.
+     */
+    async purgeFinished(limit = PURGE_PER_RUN): Promise<number> {
+      const t = await store.batchList([T, D]);
+      let purged = 0;
+      for (const r of t[T]) {
+        if (purged >= limit) break;
+        const occurrences = finishedLongAgo(r, t[D]);
+        if (!occurrences) continue;
+        // The to-do goes first: if a write fails after this, materialise sees a deleted to-do and
+        // leaves it alone. The other way round, it would see a live one-off with no occurrence
+        // and make a new open one, bringing a finished to-do back as overdue.
+        await store.softDelete(T, r.id);
+        for (const d of occurrences) await store.softDelete(D, d.id);
+        purged++;
+      }
+      return purged;
     },
 
     /** Open reminders are cancelled; done ones stay in the history. */

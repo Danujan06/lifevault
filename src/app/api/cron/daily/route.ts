@@ -10,6 +10,7 @@ import { jsonError, route } from "@/server/http";
 import { notifications, appOrigin } from "@/server/notifications";
 import { setSetting } from "@/server/settings";
 import { getStore } from "@/server/store";
+import { tasks } from "@/server/tasks";
 
 export const maxDuration = 60;
 
@@ -39,6 +40,13 @@ export const GET = route(async (req: NextRequest) => {
   const svc = await notifications(appOrigin(req));
   const digest = await svc.runDaily();
   await setSetting("materialised_on", today);
+  // One-off to-dos done 3+ days ago are deleted (the list already hides them).
+  let tasksPurged = 0;
+  try {
+    tasksPurged = await (await tasks()).purgeFinished();
+  } catch (err) {
+    console.error(`to-do cleanup failed: ${(err as Error)?.name ?? "error"}`);
+  }
 
   let backup: "skipped" | "done" | "already" | "failed" = "skipped";
   const isSunday = new Date(`${today}T00:00:00Z`).getUTCDay() === 0;
@@ -59,8 +67,8 @@ export const GET = route(async (req: NextRequest) => {
     } else backup = "already";
   }
 
-  await audit("cron.daily", auditContextFrom(req), { detail: `${digest.status} items=${digest.itemCount} sent=${digest.sent} backup=${backup}` });
-  return NextResponse.json({ today, digest, backup }, { headers: { "Cache-Control": "no-store" } });
+  await audit("cron.daily", auditContextFrom(req), { detail: `${digest.status} items=${digest.itemCount} sent=${digest.sent} backup=${backup} tasksPurged=${tasksPurged}` });
+  return NextResponse.json({ today, digest, backup, tasksPurged }, { headers: { "Cache-Control": "no-store" } });
 });
 
 /** No successful backup in the last 7 days (a Sunday backup failed or was missed). */

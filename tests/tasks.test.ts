@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { todayIso } from "@/lib/format";
 import { parseKeyring } from "@/server/crypto/aead";
 import { MemoryBlobStore } from "@/server/files/blob-store";
@@ -8,6 +8,7 @@ import { createNotificationsService } from "@/server/notifications/service";
 import { calendarFeed } from "@/server/notifications/feed";
 import { createPaymentsService } from "@/server/payments/service";
 import { addDays } from "@/server/reminders/dates";
+import { materialise } from "@/server/reminders/materialise";
 import { DAILY_OPEN_DAYS, taskSpecs, WEEKLY_HORIZON_DAYS } from "@/server/reminders/specs";
 import { search } from "@/server/search/service";
 import { MemoryStore } from "@/server/store/memory-store";
@@ -236,5 +237,79 @@ describe("optional file encryption", () => {
     await store.update("attachments", a.id, { blob_id: id, sha256: (await import("node:crypto")).createHash("sha256").update(evil).digest("hex") });
     await expect(v.getAttachment(a.id)).rejects.toThrow(/integrity/);
     void row;
+  });
+});
+
+describe("finished one-off to-dos leave after 3 days", () => {
+  const pay = () => createPaymentsService({ store, today: TODAY });
+  /** Marks the to-do's only occurrence done, as if `daysAgo` days ago. */
+  async function finish(id: string, daysAgo: number, status: "DONE" | "SKIPPED" = "DONE") {
+    const [occ] = await open(id);
+    await pay().resolve(occ.id, status);
+    await store.update("due_items", occ.id, { resolved_at: `${addDays(TODAY, -daysAgo)}T10:00:00.000Z` });
+    return occ.id;
+  }
+  const listed = async () => (await svc().listTasks()).map((t) => t.title);
+
+  it("stays in the list (with Undo) for 2 days, then leaves it and is deleted by the daily cleanup", async () => {
+    const t = await svc().createTask(task({ title: "Call Ceylinco", startDate: TODAY }));
+    const occ = await finish(t.id, 2);
+    expect(await listed()).toEqual(["Call Ceylinco"]);
+    expect(await svc().purgeFinished()).toBe(0);
+
+    await store.update("due_items", occ, { resolved_at: `${addDays(TODAY, -3)}T10:00:00.000Z` });
+    expect(await listed()).toEqual([]);
+    expect(await svc().purgeFinished()).toBe(1);
+    expect(await store.get("tasks", t.id)).toMatchObject({ deleted_at: expect.stringMatching(/.+/) });
+    expect(await store.list("due_items")).toEqual([]); // gone from the calendar and history too
+    expect(await svc().purgeFinished()).toBe(0);
+  });
+
+  it("a skipped one-off leaves the same way", async () => {
+    const t = await svc().createTask(task({ title: "Renew gym card", startDate: TODAY }));
+    await finish(t.id, 3, "SKIPPED");
+    expect(await listed()).toEqual([]);
+    expect(await svc().purgeFinished()).toBe(1);
+  });
+
+  it("counts the Sri Lanka day it was done, not the UTC day", async () => {
+    const t = await svc().createTask(task({ title: "Late-night task", startDate: TODAY }));
+    const occ = await finish(t.id, 3);
+    // 20:00 UTC three days ago is 01:30 the next morning in Colombo: only 2 days ago there.
+    await store.update("due_items", occ, { resolved_at: `${addDays(TODAY, -3)}T20:00:00.000Z` });
+    expect(await listed()).toEqual(["Late-night task"]);
+    expect(await svc().purgeFinished()).toBe(0);
+  });
+
+  it("deletes at most the limit per run; the next run finishes the rest", async () => {
+    for (const title of ["A", "B", "C"]) await finish((await svc().createTask(task({ title, startDate: TODAY }))).id, 5);
+    expect(await svc().purgeFinished(2)).toBe(2);
+    expect(await svc().purgeFinished(2)).toBe(1);
+    expect(await store.list("tasks")).toEqual([]);
+  });
+
+  it.each(["tasks", "due_items"])("a cleanup cut short (failing on %s) never brings the finished to-do back as open", async (failOn) => {
+    const t = await svc().createTask(task({ title: "Paid the dentist", startDate: TODAY }));
+    await finish(t.id, 4);
+    const real = store.softDelete.bind(store);
+    const spy = vi.spyOn(store, "softDelete").mockImplementation(async (table, id) => {
+      if (table === failOn) throw new Error("Sheets 503");
+      return real(table, id);
+    });
+    await expect(svc().purgeFinished()).rejects.toThrow("Sheets 503");
+    spy.mockRestore();
+    await materialise(store, TODAY); // what the next daily run does first
+    expect(await open(t.id)).toEqual([]);
+    expect(await listed()).toEqual([]);
+  });
+
+  it("leaves open one-offs and repeating to-dos alone", async () => {
+    await svc().createTask(task({ title: "Still to do", startDate: TODAY }));
+    const weekly = await svc().createTask(task({ title: "Weekly review", startDate: TODAY, repeat: "WEEKLY" }));
+    const [first] = await open(weekly.id);
+    await pay().resolve(first.id, "DONE");
+    await store.update("due_items", first.id, { resolved_at: `${addDays(TODAY, -10)}T10:00:00.000Z` });
+    expect((await listed()).sort()).toEqual(["Still to do", "Weekly review"]);
+    expect(await svc().purgeFinished()).toBe(0);
   });
 });
