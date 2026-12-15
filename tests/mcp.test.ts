@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { toMcpItem } from "@/server/mcp/filter";
 import { parseActivity, pushActivity } from "@/server/mcp/activity";
@@ -88,6 +89,18 @@ describe("scanOutgoing", () => {
     const r = scanOutgoing("a enc:v1:k1:AbC+/=_- b sk_live_9fQ2xLm8RtY7wPz3KdN5vB1c c");
     expect(r.text).toBe("a [hidden] b [hidden] c");
     expect(r.redactions).toBe(2);
+  });
+  it("never mistakes digits inside an ID for a card number", () => {
+    // "0400-4261-8254-1" passes Luhn: before the fix this ID came back partly masked.
+    const id = "38d5f2ff-0400-4261-8254-1efd9bbc8723";
+    const text = JSON.stringify({ id, open_url: `https://lv.example/due/${id}` });
+    expect(scanOutgoing(text)).toEqual({ text, redactions: 0 });
+    for (let i = 0; i < 20_000; i++) {
+      const u = randomUUID();
+      expect(scanOutgoing(u)).toEqual({ text: u, redactions: 0 });
+    }
+    // A real card next to an ID is still masked.
+    expect(scanOutgoing(`${id} card 4111 1111 1111 1111`).text).toBe(`${id} card \u2022\u2022\u2022\u2022 1111`);
   });
   it("leaves ordinary output alone", () => {
     const text = JSON.stringify({

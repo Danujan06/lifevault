@@ -22,6 +22,8 @@ const WORD_THEN_SEPARATOR = new RegExp(String.raw`\b(${SECRET_WORD})(\s*(?:[:=]|
 /** "PIN 4471", "OTP 123456": a value with a digit straight after the word. */
 const WORD_THEN_DIGITS = new RegExp(String.raw`\b(${SECRET_WORD})(\s+)((?=[^\s",;]*\d)[^\s",;]{3,})`, "gi");
 
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
 export function scanOutgoing(text: string): { text: string; redactions: number } {
   let redactions = 0;
   const mask = (replacement: string) => {
@@ -38,7 +40,11 @@ export function scanOutgoing(text: string): { text: string; redactions: number }
     value === "[hidden]" ? m : mask(`${word}${sep}[hidden]`),
   );
 
-  out = out.replace(/(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g, (m) => {
+  // IDs (UUIDs) are not cards: a run like "0400-4261-8254-1" inside one can pass Luhn by chance.
+  const ids = [...out.matchAll(UUID)].map((u) => [u.index, u.index + u[0].length] as const);
+  const inId = (at: number, len: number) => ids.some(([s, e]) => at < e && at + len > s);
+  out = out.replace(/(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g, (m, at: number) => {
+    if (inId(at, m.length)) return m;
     const digits = m.replace(/[ -]/g, "");
     if (digits.length < 13 || digits.length > 19 || !luhnValid(digits) || /^(\d)\1+$/.test(digits)) return m;
     return mask(`•••• ${digits.slice(-4)}`);
