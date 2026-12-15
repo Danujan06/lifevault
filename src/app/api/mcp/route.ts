@@ -7,7 +7,7 @@ import { mcpKeyMatches } from "@/server/mcp/key";
 import { createMcpServer } from "@/server/mcp/server";
 import { appOrigin, minimalNotifications } from "@/server/notifications";
 import { payments } from "@/server/payments";
-import { setSetting } from "@/server/settings";
+import { getSetting, setSetting } from "@/server/settings";
 
 /**
  * Remote MCP endpoint for Claude (custom connector). No session or PIN: Claude calls this from
@@ -16,7 +16,7 @@ import { setSetting } from "@/server/settings";
  */
 export const POST = route(async (req: NextRequest) => {
   const ctx = auditContextFrom(req);
-  if (!mcpKeyMatches(req.headers.get("authorization"))) {
+  if (!mcpKeyMatches(req.headers.get("authorization"), await getSetting("mcp_key_hash"))) {
     await audit("mcp.denied", ctx);
     return NextResponse.json(
       { error: { code: "UNAUTHENTICATED", message: "Missing or wrong LifeVault key" } },

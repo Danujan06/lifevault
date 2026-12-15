@@ -1,25 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { toMcpItem } from "@/server/mcp/filter";
-import { mcpKeyMatches } from "@/server/mcp/key";
+import { hashMcpKey, mcpKeyMatches, newMcpKey } from "@/server/mcp/key";
 import { scanOutgoing } from "@/server/mcp/scan";
 import type { TimelineItem } from "@/server/payments/service";
 
-const KEY = "k".repeat(43);
+const KEY = newMcpKey();
+const HASH = hashMcpKey(KEY);
 
-describe("mcpKeyMatches", () => {
+describe("mcp key", () => {
+  it("makes distinct lv_mcp_ keys and stores only a hash", () => {
+    expect(KEY).toMatch(/^lv_mcp_[A-Za-z0-9_-]{43}$/);
+    expect(newMcpKey()).not.toBe(KEY);
+    expect(HASH).toMatch(/^[0-9a-f]{64}$/);
+    expect(HASH).not.toContain(KEY.slice(7));
+  });
   it("accepts the right bearer key", () => {
-    expect(mcpKeyMatches(`Bearer ${KEY}`, KEY)).toBe(true);
-    expect(mcpKeyMatches(`bearer ${KEY}`, KEY)).toBe(true);
+    expect(mcpKeyMatches(`Bearer ${KEY}`, HASH)).toBe(true);
+    expect(mcpKeyMatches(`bearer ${KEY}`, HASH)).toBe(true);
   });
   it("refuses a wrong, missing or malformed key", () => {
-    expect(mcpKeyMatches(`Bearer ${KEY}x`, KEY)).toBe(false);
-    expect(mcpKeyMatches(null, KEY)).toBe(false);
-    expect(mcpKeyMatches(KEY, KEY)).toBe(false);
-    expect(mcpKeyMatches("Bearer ", KEY)).toBe(false);
+    expect(mcpKeyMatches(`Bearer ${newMcpKey()}`, HASH)).toBe(false);
+    expect(mcpKeyMatches(`Bearer ${KEY}x`, HASH)).toBe(false);
+    expect(mcpKeyMatches(null, HASH)).toBe(false);
+    expect(mcpKeyMatches(KEY, HASH)).toBe(false);
+    expect(mcpKeyMatches("Bearer ", HASH)).toBe(false);
   });
-  it("refuses everything when no key (or a short one) is configured", () => {
-    expect(mcpKeyMatches(`Bearer ${KEY}`, undefined)).toBe(false);
-    expect(mcpKeyMatches("Bearer short", "short")).toBe(false);
+  it("refuses everything when Claude is disconnected", () => {
+    expect(mcpKeyMatches(`Bearer ${KEY}`, null)).toBe(false);
+    expect(mcpKeyMatches(`Bearer ${KEY}`, "")).toBe(false);
   });
 });
 
