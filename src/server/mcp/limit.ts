@@ -4,8 +4,12 @@
  * reaching Google Sheets, where every check and audit row costs quota the app itself needs.
  */
 export const LIMITS = {
-  /** Calls with a valid key, per minute. Claude makes a few per question. */
-  callsPerMinute: 30,
+  /**
+   * Calls with a valid key, per minute. Claude makes 3–4 per question (initialize, list, call).
+   * Each costs a fresh settings read and a tool call up to 3 writes, so this stays well inside
+   * Google's per-user Sheets quota (about 60 reads and 60 writes a minute), which the app shares.
+   */
+  callsPerMinute: 12,
   /** Failed calls per minute from one address before it gets 429 without any Sheets read. */
   failuresPerMinute: 10,
   /** Failed calls per minute from all addresses together (an address header can be forged off Vercel). */

@@ -35,20 +35,26 @@ function tooMany() {
   );
 }
 
+/** How often "last used" is written: expiry counts in days, so per call would only cost Sheets quota. */
+const LAST_USED_EVERY_MS = 5 * 60_000;
+
 /**
  * Remote MCP endpoint for Claude (custom connector). No session or PIN: Claude calls this from
  * Anthropic's servers, and the bearer key is the credential. Stateless, JSON responses.
- * Order matters: limits and the key's shape are checked before anything is read from Sheets.
+ * Order matters: the key's shape and the cached hash are checked before any Sheets read, and the
+ * failure limits apply only to keys that don't match, so strangers' bad calls (even from the same
+ * shared address as Claude) can never lock out the real key.
  */
 export const POST = route(async (req: NextRequest) => {
   const ctx = auditContextFrom(req);
   const ip = ctx.ip || "unknown";
   const auth = req.headers.get("authorization");
 
-  if (failures.over(ip, LIMITS.failuresPerMinute) || failures.over("all", LIMITS.failuresPerMinuteAll)) {
+  const blocked = () => failures.over(ip, LIMITS.failuresPerMinute) || failures.over("all", LIMITS.failuresPerMinuteAll);
+  const limited = async () => {
     if (limitedAudit.ready()) await audit("mcp.limited", ctx, { detail: "failures" });
     return tooMany();
-  }
+  };
 
   const refuse = async (why: string) => {
     failures.hit(ip, LIMITS.failuresPerMinute);
@@ -57,13 +63,16 @@ export const POST = route(async (req: NextRequest) => {
     return unauthorized();
   };
 
-  if (!looksLikeMcpKey(auth)) return refuse("malformed");
+  if (!looksLikeMcpKey(auth)) return blocked() ? limited() : refuse("malformed");
   // Settings are cached for 30 s per server instance. A key that matches the cache is confirmed
   // with a fresh read, so Disconnect or a new key takes effect at once on every instance. A key
   // that doesn't match may have just been created elsewhere: check fresh, within a small budget,
   // so a flood of wrong keys can't turn into a flood of Sheets reads.
   const cachedMatch = mcpKeyMatches(auth, await getSetting("mcp_key_hash"));
-  if (!cachedMatch && !freshChecks.hit("all", LIMITS.freshChecksPerMinute)) return refuse("wrong");
+  if (!cachedMatch) {
+    if (blocked()) return limited();
+    if (!freshChecks.hit("all", LIMITS.freshChecksPerMinute)) return refuse("wrong");
+  }
   if (!mcpKeyMatches(auth, await getSetting("mcp_key_hash", { fresh: true }))) return refuse("wrong");
 
   // The fresh read above refreshed the cached settings, so these are current too.
@@ -91,7 +100,7 @@ export const POST = route(async (req: NextRequest) => {
       const at = new Date().toISOString();
       await audit(failed ? "mcp.failed" : "mcp.call", ctx, { entityType: "mcp_tool", entityId: tool, detail: `items=${count} masked=${redactions}` });
       if (redactions > 0) await audit("mcp.masked", ctx, { entityType: "mcp_tool", entityId: tool, detail: `masked=${redactions}` });
-      await setSetting("mcp_last_used_at", at);
+      if (!lastUsedAt || Date.parse(at) - Date.parse(lastUsedAt) >= LAST_USED_EVERY_MS) await setSetting("mcp_last_used_at", at);
       // Best effort: two calls at the same moment can drop one entry. The audit log keeps every call.
       await setSetting("mcp_activity", pushActivity(await getSetting("mcp_activity"), { at, tool, count, masked: redactions, failed: Boolean(failed) }));
     },

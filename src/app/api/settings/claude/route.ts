@@ -14,11 +14,13 @@ const noStore = { "Cache-Control": "no-store, private" };
 /** GET: connection state, when the key expires, what Claude may see, and its recent calls. */
 export const GET = route(async (req: NextRequest) => {
   await requireApi(req);
+  // Fresh read first (it refreshes the cache for the reads below), so after Disconnect on another
+  // server instance the card doesn't show "Connected" from a 30-second-old copy.
+  const hasKey = Boolean(await getSetting("mcp_key_hash", { fresh: true }));
   const createdAt = (await getSetting("mcp_key_created_at")) ?? "";
   const lastUsedAt = (await getSetting("mcp_last_used_at")) ?? "";
   // Expiry is enforced when Claude next calls (which clears the hash but keeps created_at);
   // report it here straight away too. Disconnect clears created_at, so it never shows as expired.
-  const hasKey = Boolean(await getSetting("mcp_key_hash"));
   const expired = Boolean(createdAt) && mcpKeyExpired(createdAt, lastUsedAt);
   const connected = hasKey && !expired;
   return NextResponse.json(
