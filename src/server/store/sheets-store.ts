@@ -126,7 +126,7 @@ export class SheetsStore implements Store {
   }
 
   async list(table: string, opts: ListOptions = {}): Promise<StoredRow[]> {
-    return this.visible(await this.load(table), opts);
+    return this.visible(await this.load(table, opts.fresh), opts);
   }
 
   async batchList(tables: string[], opts: ListOptions = {}): Promise<Record<string, StoredRow[]>> {

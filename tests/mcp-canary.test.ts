@@ -163,4 +163,17 @@ describe("Claude connector never returns secrets", () => {
     expect(text).not.toContain(CANARY.field);
     expect(calls).toEqual([{ tool: "get_today", count: 0, redactions: 0, failed: true }]);
   });
+
+  it("a failure while recording the call never reaches Claude", async () => {
+    const { client } = await connect(false, ALL, {
+      onCall: async () => {
+        throw new Error("Sheets quota exceeded for spreadsheet 1AbCdEf");
+      },
+    });
+    const res = await client.callTool({ name: "get_today", arguments: {} });
+    const text = JSON.stringify(res);
+    expect(res.isError).toBeFalsy();
+    expect(text).toContain("Electricity");
+    expect(text).not.toContain("spreadsheet");
+  });
 });

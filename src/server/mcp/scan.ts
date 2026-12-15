@@ -31,7 +31,9 @@ export function scanOutgoing(text: string): { text: string; redactions: number }
 
   let out = text.replace(/enc:v\d+:[A-Za-z0-9:+/=_-]+/g, () => mask("[hidden]"));
   out = out.replace(KNOWN_KEYS, () => mask("[hidden]"));
-  out = out.replace(WORD_THEN_SEPARATOR, (_m, word: string, sep: string) => mask(`${word}${sep}[hidden]`));
+  out = out.replace(WORD_THEN_SEPARATOR, (m, word: string, sep: string, value: string) =>
+    value === "[hidden]" ? m : mask(`${word}${sep}[hidden]`),
+  );
   out = out.replace(WORD_THEN_DIGITS, (m, word: string, sep: string, value: string) =>
     value === "[hidden]" ? m : mask(`${word}${sep}[hidden]`),
   );
@@ -47,4 +49,23 @@ export function scanOutgoing(text: string): { text: string; redactions: number }
   );
 
   return { text: out, redactions };
+}
+
+/**
+ * Scans every string in a tool result (keys stay as they are), returning a masked copy.
+ * Used instead of scanning serialized JSON, where a mask could swallow an escape character.
+ */
+export function scanDeep<T>(value: T): { value: T; redactions: number } {
+  let redactions = 0;
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") {
+      const r = scanOutgoing(v);
+      redactions += r.redactions;
+      return r.text;
+    }
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    return v;
+  };
+  return { value: walk(value) as T, redactions };
 }

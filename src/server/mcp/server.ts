@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { PaymentsService } from "@/server/payments/service";
 import { categoryOf, type McpCategories } from "./categories";
 import { toMcpItem } from "./filter";
-import { scanOutgoing } from "./scan";
+import { scanDeep } from "./scan";
 
 export interface McpCall {
   tool: string;
@@ -54,12 +54,22 @@ export function createMcpServer(deps: McpDeps): McpServer {
     } catch (err) {
       const ref = crypto.randomUUID().slice(0, 8);
       console.error(`[mcp ${ref}] ${tool} failed: ${(err as Error)?.name ?? "error"}`);
-      await deps.onCall?.({ tool, count: 0, redactions: 0, failed: true });
+      await record({ tool, count: 0, redactions: 0, failed: true });
       return { isError: true, content: [{ type: "text", text: `LifeVault couldn't answer right now (ref ${ref}). Try again in a minute.` }] };
     }
-    const { text, redactions } = scanOutgoing(JSON.stringify(produced.result));
-    await deps.onCall?.({ tool, count: produced.count, redactions });
-    return { content: [{ type: "text", text }] };
+    // Each string is scanned on its own, before serializing, so masking can never break the JSON.
+    const { value, redactions } = scanDeep(produced.result);
+    await record({ tool, count: produced.count, redactions });
+    return { content: [{ type: "text", text: JSON.stringify(value) }] };
+  };
+
+  /** Bookkeeping (audit, activity) must never fail a tool or put its error text in front of Claude. */
+  const record = async (call: McpCall) => {
+    try {
+      await deps.onCall?.(call);
+    } catch (err) {
+      console.error(`[mcp] recording ${call.tool} failed: ${(err as Error)?.name ?? "error"}`);
+    }
   };
 
   server.registerTool(

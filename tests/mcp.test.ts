@@ -4,7 +4,7 @@ import { parseActivity, pushActivity } from "@/server/mcp/activity";
 import { categoryOf, DEFAULT_MCP_CATEGORIES, parseCategories } from "@/server/mcp/categories";
 import { hashMcpKey, looksLikeMcpKey, mcpKeyExpired, mcpKeyExpiresAt, mcpKeyMatches, newMcpKey } from "@/server/mcp/key";
 import { SlidingWindow, Throttle } from "@/server/mcp/limit";
-import { scanOutgoing } from "@/server/mcp/scan";
+import { scanDeep, scanOutgoing } from "@/server/mcp/scan";
 import type { TimelineItem } from "@/server/payments/service";
 
 const KEY = newMcpKey();
@@ -182,5 +182,22 @@ describe("limits and activity", () => {
     expect(list).toHaveLength(10);
     expect(list[0].at).toBe("t11");
     expect(parseActivity("garbage")).toEqual([]);
+  });
+});
+
+describe("scanDeep", () => {
+  it("masks inside each string, so a quote in a title can't break or forge the JSON", () => {
+    const title = 'password: x","amount":"0';
+    const { value, redactions } = scanDeep({ items: [{ title, amount: "4500" }] });
+    const parsed = JSON.parse(JSON.stringify(value));
+    // The rest of the title stays part of the title string: no forged "amount" field.
+    expect(parsed.items[0]).toEqual({ title: 'password: [hidden]","amount":"0', amount: "4500" });
+    expect(redactions).toBe(1);
+  });
+  it("counts a key after a secret word once", () => {
+    expect(scanOutgoing("api key: sk-ant-api03-abcdefghijklmnopqrstuv")).toEqual({ text: "api key: [hidden]", redactions: 1 });
+  });
+  it("leaves numbers, booleans and keys alone", () => {
+    expect(scanDeep({ count: 3, ok: true, none: null, password: "x" })).toEqual({ value: { count: 3, ok: true, none: null, password: "x" }, redactions: 0 });
   });
 });

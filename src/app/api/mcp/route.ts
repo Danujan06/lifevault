@@ -14,6 +14,7 @@ import { getSetting, setSetting } from "@/server/settings";
 
 const failures = new SlidingWindow();
 const calls = new SlidingWindow();
+const freshChecks = new SlidingWindow();
 /** At most one audit row per minute for refused calls, so a flood can't fill the log or burn Sheets quota. */
 const deniedAudit = new Throttle(60_000);
 const limitedAudit = new Throttle(60_000);
@@ -44,20 +45,28 @@ export const POST = route(async (req: NextRequest) => {
   const ip = ctx.ip || "unknown";
   const auth = req.headers.get("authorization");
 
-  if (failures.over(ip, LIMITS.failuresPerMinute)) {
+  if (failures.over(ip, LIMITS.failuresPerMinute) || failures.over("all", LIMITS.failuresPerMinuteAll)) {
     if (limitedAudit.ready()) await audit("mcp.limited", ctx, { detail: "failures" });
     return tooMany();
   }
 
   const refuse = async (why: string) => {
     failures.hit(ip, LIMITS.failuresPerMinute);
+    failures.hit("all", LIMITS.failuresPerMinuteAll);
     if (deniedAudit.ready()) await audit("mcp.denied", ctx, { detail: why });
     return unauthorized();
   };
 
   if (!looksLikeMcpKey(auth)) return refuse("malformed");
-  if (!mcpKeyMatches(auth, await getSetting("mcp_key_hash"))) return refuse("wrong");
+  // Settings are cached for 30 s per server instance. A key that matches the cache is confirmed
+  // with a fresh read, so Disconnect or a new key takes effect at once on every instance. A key
+  // that doesn't match may have just been created elsewhere: check fresh, within a small budget,
+  // so a flood of wrong keys can't turn into a flood of Sheets reads.
+  const cachedMatch = mcpKeyMatches(auth, await getSetting("mcp_key_hash"));
+  if (!cachedMatch && !freshChecks.hit("all", LIMITS.freshChecksPerMinute)) return refuse("wrong");
+  if (!mcpKeyMatches(auth, await getSetting("mcp_key_hash", { fresh: true }))) return refuse("wrong");
 
+  // The fresh read above refreshed the cached settings, so these are current too.
   const createdAt = await getSetting("mcp_key_created_at");
   const lastUsedAt = await getSetting("mcp_last_used_at");
   if (mcpKeyExpired(createdAt, lastUsedAt)) {
@@ -83,6 +92,7 @@ export const POST = route(async (req: NextRequest) => {
       await audit(failed ? "mcp.failed" : "mcp.call", ctx, { entityType: "mcp_tool", entityId: tool, detail: `items=${count} masked=${redactions}` });
       if (redactions > 0) await audit("mcp.masked", ctx, { entityType: "mcp_tool", entityId: tool, detail: `masked=${redactions}` });
       await setSetting("mcp_last_used_at", at);
+      // Best effort: two calls at the same moment can drop one entry. The audit log keeps every call.
       await setSetting("mcp_activity", pushActivity(await getSetting("mcp_activity"), { at, tool, count, masked: redactions, failed: Boolean(failed) }));
     },
   });

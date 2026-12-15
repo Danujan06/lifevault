@@ -16,6 +16,7 @@ type Categories = Record<Category, boolean>;
 
 interface ClaudeStatus {
   connected: boolean;
+  expired: boolean;
   createdAt: string;
   lastUsedAt: string;
   expiresAt: string;
@@ -120,6 +121,11 @@ export function ClaudeCard() {
                 For safety the key stops working if Claude doesn&apos;t use it for 30 days (now: {formatDate(data!.expiresAt)}).
               </span>
             )}
+          </p>
+        )}
+        {!connected && data?.expired && !fresh && (
+          <p data-testid="claude-expired">
+            The key expired because Claude didn&apos;t use it for 30 days, so Claude can no longer read LifeVault. Connect again to make a new one.
           </p>
         )}
         {fresh && (

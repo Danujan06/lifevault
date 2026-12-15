@@ -8,6 +8,10 @@ export const LIMITS = {
   callsPerMinute: 30,
   /** Failed calls per minute from one address before it gets 429 without any Sheets read. */
   failuresPerMinute: 10,
+  /** Failed calls per minute from all addresses together (an address header can be forged off Vercel). */
+  failuresPerMinuteAll: 50,
+  /** Uncached settings reads for keys that don't match the cached hash (a key just created elsewhere). */
+  freshChecksPerMinute: 20,
 };
 
 const WINDOW_MS = 60_000;

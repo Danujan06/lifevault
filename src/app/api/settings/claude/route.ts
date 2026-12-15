@@ -5,7 +5,7 @@ import { requireApi } from "@/server/auth/session";
 import { readJson, route } from "@/server/http";
 import { parseActivity } from "@/server/mcp/activity";
 import { MCP_CATEGORIES, parseCategories } from "@/server/mcp/categories";
-import { hashMcpKey, mcpKeyExpiresAt, newMcpKey } from "@/server/mcp/key";
+import { hashMcpKey, mcpKeyExpired, mcpKeyExpiresAt, newMcpKey } from "@/server/mcp/key";
 import { appOrigin } from "@/server/notifications";
 import { getSetting, setSetting } from "@/server/settings";
 
@@ -16,10 +16,15 @@ export const GET = route(async (req: NextRequest) => {
   await requireApi(req);
   const createdAt = (await getSetting("mcp_key_created_at")) ?? "";
   const lastUsedAt = (await getSetting("mcp_last_used_at")) ?? "";
-  const connected = Boolean(await getSetting("mcp_key_hash"));
+  // Expiry is enforced when Claude next calls (which clears the hash but keeps created_at);
+  // report it here straight away too. Disconnect clears created_at, so it never shows as expired.
+  const hasKey = Boolean(await getSetting("mcp_key_hash"));
+  const expired = Boolean(createdAt) && mcpKeyExpired(createdAt, lastUsedAt);
+  const connected = hasKey && !expired;
   return NextResponse.json(
     {
       connected,
+      expired,
       createdAt,
       lastUsedAt,
       expiresAt: connected ? mcpKeyExpiresAt(createdAt, lastUsedAt) : "",
