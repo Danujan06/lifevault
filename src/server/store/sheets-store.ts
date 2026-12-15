@@ -1,6 +1,9 @@
 import { columnsFor, isKnownTable, SCHEMA_VERSION, TABLES } from "./schema";
 import { applyPatch, buildNewRow, laterThan, nowIso } from "./rows";
+import { isRateLimited, isRetryable } from "@/server/google/retry";
 import { columnLetter, tabRange, type SheetsApi } from "./sheets-api";
+
+const APPEND_ATTEMPTS = 4;
 import {
   ConflictError,
   NotFoundError,
@@ -144,6 +147,12 @@ export class SheetsStore implements Store {
     return out;
   }
 
+  /** Whether every one of these new rows is already in the sheet (fresh read). */
+  private async rowsPresent(table: string, rows: StoredRow[]): Promise<boolean> {
+    const ids = new Set((await this.load(table, true)).rows.map((r) => r.row.id));
+    return rows.every((r) => ids.has(r.id));
+  }
+
   async get(table: string, id: string): Promise<StoredRow | null> {
     const t = await this.load(table);
     const hit = t.rows.find((r) => r.row.id === id);
@@ -159,10 +168,31 @@ export class SheetsStore implements Store {
     const t = await this.load(table);
     const now = nowIso();
     const created = input.map((r) => buildNewRow(table, r, now));
-    await this.api.appendValues(
-      tabRange(table, "A1"),
-      created.map((r) => this.toCells(t.headers, r)),
-    );
+    const values = created.map((r) => this.toCells(t.headers, r));
+    // One append is all-or-nothing, but Google can apply it and still answer with an error (a
+    // timeout, a 503). So after any error, look for the new ids before trying again or failing:
+    // retrying blindly would add the same rows twice.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await this.api.appendValues(tabRange(table, "A1"), values);
+        break;
+      } catch (err) {
+        // A 429 was rejected, so nothing was written: retry without spending quota on a check.
+        // Otherwise the outcome is unknown: look first, and if even that fails, stop rather than
+        // risk adding the rows twice.
+        if (!isRateLimited(err)) {
+          let present: boolean;
+          try {
+            present = await this.rowsPresent(table, created);
+          } catch {
+            throw err;
+          }
+          if (present) break;
+        }
+        if (!isRetryable(err) || attempt >= APPEND_ATTEMPTS) throw err;
+        await new Promise((r) => setTimeout(r, 400 * 2 ** (attempt - 1) + Math.floor(Math.random() * 100)));
+      }
+    }
     this.cache.delete(table);
     return created;
   }

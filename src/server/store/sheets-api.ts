@@ -10,7 +10,10 @@ export interface SheetsApi {
   batchGetValues(ranges: string[]): Promise<string[][][]>;
   /** Writes values as RAW (never parsed as formulas). */
   updateValues(range: string, values: string[][]): Promise<void>;
-  /** Appends rows after the last row of the table in `range`, as RAW, inserting new rows. */
+  /**
+   * Appends rows after the last row of the table in `range`, as RAW, inserting new rows.
+   * Must not retry on its own (the caller checks for a lost response first).
+   */
   appendValues(range: string, values: string[][]): Promise<void>;
 }
 

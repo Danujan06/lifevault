@@ -334,24 +334,49 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
     },
 
     async pay(id: string, input: { paidOn: string; amount: string; note: string; acknowledgeWarnings: boolean }): Promise<PaymentDTO> {
-      const d = await requireDue(id);
+      // Read fresh: the conditional update below compares with the sheet as it is now, so a
+      // cached copy changed on another server instance would give a false conflict.
+      const d = (await store.list(D, { fresh: true })).find((r) => r.id === id);
+      if (!d) throw new NotFoundError(D, id);
       if (d.status !== "OPEN") throw new ValidationError("This item is already resolved");
       if (d.kind !== "PAY" && d.kind !== "CONFIRM_DEBIT") throw new ValidationError("Use Done for this item");
       if (input.paidOn > today) throw new ValidationError("The payment date can't be in the future");
       if (Number(input.amount) <= 0) throw new ValidationError("Enter the amount you paid");
       guardNotes([input.note], input.acknowledgeWarnings);
-      const [p] = await store.insert(P, [
-        {
-          due_item_id: id,
-          obligation_id: d.source_type === "OBLIGATION" ? d.source_id : "",
-          paid_on: input.paidOn,
-          amount: input.amount,
-          currency: d.currency || "LKR",
-          note: input.note,
-        },
-      ]);
-      await store.update(D, id, { status: "DONE", resolved_at: new Date().toISOString(), snoozed_until: "" });
-      return toPaymentDTO(p, []);
+      // Close the item first, and only if nobody changed it since we read it: a double tap, a
+      // retry or a second device then gets a conflict instead of saving a second payment.
+      // (Sheets can't do this atomically, so two requests on two server instances within one
+      // round trip can still both pass; Undo removes the extra payment.)
+      await store.update(D, id, { status: "DONE", resolved_at: new Date().toISOString(), snoozed_until: "" }, d.updated_at);
+      // Our own id, so after an error we can tell whether the payment was saved anyway.
+      const paymentId = randomUUID();
+      try {
+        const [p] = await store.insert(P, [
+          {
+            id: paymentId,
+            due_item_id: id,
+            obligation_id: d.source_type === "OBLIGATION" ? d.source_id : "",
+            paid_on: input.paidOn,
+            amount: input.amount,
+            currency: d.currency || "LKR",
+            note: input.note,
+          },
+        ]);
+        return toPaymentDTO(p, []);
+      } catch (err) {
+        // Google can save the row and still answer with an error. Only if the payment really
+        // isn't there, open the item again so it can be paid (reopening a paid item would
+        // invite a second payment).
+        const saved = (await store.list(P, { fresh: true }).catch(() => [] as StoredRow[])).find((r) => r.id === paymentId);
+        if (saved) return toPaymentDTO(saved, []);
+        try {
+          await store.update(D, id, { status: "OPEN", resolved_at: "", snoozed_until: d.snoozed_until ?? "" });
+        } catch (reopenErr) {
+          // Report the original problem; the item stays closed and can be reopened with Undo.
+          console.error(`pay: reopening ${D} after a failed payment failed: ${(reopenErr as Error)?.name ?? "error"}`);
+        }
+        throw err;
+      }
     },
 
     async resolve(id: string, status: "DONE" | "SKIPPED"): Promise<DueItemDTO> {

@@ -178,3 +178,64 @@ describe("planChanges", () => {
     expect(plan.updates).toEqual([{ id: "a", patch: { status: "CANCELLED" } }]);
   });
 });
+
+describe("paying twice at the same moment", () => {
+  it("saves one payment; the second request gets a conflict", async () => {
+    const o = await svc().createObligation(input());
+    const id = o.next!.id;
+    const pay = () => svc("2026-12-05").pay(id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false });
+    const results = await Promise.allSettled([pay(), pay()]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({ reason: { name: expect.stringMatching(/Conflict|Validation/) } });
+    expect((await store.list("payments")).filter((p) => p.due_item_id === id)).toHaveLength(1);
+  });
+
+  it("opens the item again if saving the payment fails", async () => {
+    const o = await svc().createObligation(input());
+    const id = o.next!.id;
+    await svc().snooze(id, "2026-12-01");
+    const insert = store.insert.bind(store);
+    store.insert = async (table, rows) => {
+      if (table === "payments") throw new Error("Sheets is down");
+      return insert(table, rows);
+    };
+    await expect(svc("2026-12-05").pay(id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false })).rejects.toThrow("Sheets is down");
+    store.insert = insert;
+    expect((await store.get("due_items", id))!).toMatchObject({ status: "OPEN", snoozed_until: "2026-12-01" });
+  });
+
+  it("keeps the item paid when the payment was saved but the save reported an error", async () => {
+    const o = await svc().createObligation(input());
+    const id = o.next!.id;
+    const insert = store.insert.bind(store);
+    store.insert = async (table, rows) => {
+      const created = await insert(table, rows);
+      if (table === "payments") throw new Error("timeout after write");
+      return created;
+    };
+    const p = await svc("2026-12-05").pay(id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false });
+    store.insert = insert;
+    expect(p.amount).toBe("4500");
+    expect((await store.get("due_items", id))!.status).toBe("DONE");
+    expect((await store.list("payments")).filter((x) => x.due_item_id === id)).toHaveLength(1);
+  });
+
+  it("reports the original error even if reopening the item fails too", async () => {
+    const o = await svc().createObligation(input());
+    const id = o.next!.id;
+    const insert = store.insert.bind(store);
+    const update = store.update.bind(store);
+    store.insert = async (table, rows) => {
+      if (table === "payments") throw new Error("payment save failed");
+      return insert(table, rows);
+    };
+    store.update = async (table, rowId, patch, expected) => {
+      if (patch.status === "OPEN") throw new Error("reopen failed");
+      return update(table, rowId, patch, expected);
+    };
+    await expect(svc("2026-12-05").pay(id, { paidOn: "2026-12-05", amount: "4500", note: "", acknowledgeWarnings: false })).rejects.toThrow("payment save failed");
+    store.insert = insert;
+    store.update = update;
+  });
+});
+

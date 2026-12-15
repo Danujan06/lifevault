@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calendarFeed } from "@/server/notifications/feed";
-import { alarmTrigger, buildCalendar, escapeText, foldLine, hashToken, newIcsToken, tokenMatches } from "@/server/notifications/ics";
+import { alarmTrigger, buildCalendar, escapeText, foldLine, hashToken, icsTokenAllowed, newIcsToken, tokenMatches } from "@/server/notifications/ics";
 import { createPaymentsService } from "@/server/payments/service";
 import { obligationInput } from "@/server/payments/model";
 import { MemoryStore } from "@/server/store/memory-store";
@@ -80,3 +80,34 @@ describe("calendar feed", () => {
     expect(minimal).not.toContain("LKR");
   });
 });
+
+describe("icsTokenAllowed", () => {
+  const token = newIcsToken();
+  const reads = (cached: string | null, fresh: string | null) => {
+    const log: boolean[] = [];
+    return { log, read: async (f: boolean) => (log.push(f), f ? fresh : cached) };
+  };
+
+  it("refuses a malformed token without reading anything", async () => {
+    const r = reads(hashToken(token), hashToken(token));
+    expect(await icsTokenAllowed("nope", r.read, () => true)).toBe(false);
+    expect(r.log).toEqual([]);
+  });
+  it("confirms a cached match with a fresh read, so a link turned off elsewhere stops at once", async () => {
+    const ok = reads(hashToken(token), hashToken(token));
+    expect(await icsTokenAllowed(token, ok.read, () => false)).toBe(true);
+    expect(ok.log).toEqual([false, true]);
+    expect(await icsTokenAllowed(token, reads(hashToken(token), "").read, () => true)).toBe(false);
+  });
+  it("lets a link just made elsewhere through with a fresh read, within the budget", async () => {
+    const r = reads(hashToken("old"), hashToken(token));
+    expect(await icsTokenAllowed(token, r.read, () => true)).toBe(true);
+    expect(r.log).toEqual([false, true]);
+  });
+  it("refuses an unmatched token from the cache once the budget is used up", async () => {
+    const r = reads(hashToken("old"), hashToken(token));
+    expect(await icsTokenAllowed(token, r.read, () => false)).toBe(false);
+    expect(r.log).toEqual([false]);
+  });
+});
+

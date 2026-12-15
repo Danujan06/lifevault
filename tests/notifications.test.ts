@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { daysToCover, digestMessage, offsetsFor, reasonOn, selectDigest } from "@/server/notifications/digest";
 import { DryRunSender, isPushEndpoint, NoSender, type PushPayload } from "@/server/notifications/push";
-import { createNotificationsService, MAX_FAILURES } from "@/server/notifications/service";
+import { createNotificationsService, MAX_FAILURES, STALE_CLAIM_MS } from "@/server/notifications/service";
 import { createPaymentsService } from "@/server/payments/service";
 import { obligationInput } from "@/server/payments/model";
 import { MemoryStore } from "@/server/store/memory-store";
@@ -135,6 +135,35 @@ describe("daily run", () => {
     const off = createNotificationsService({ store, sender: new NoSender(), today: TODAY, minimal: false });
     expect(await off.runDaily()).toMatchObject({ status: "PUSH_OFF" });
     expect(await store.list("notification_log")).toEqual([]);
+  });
+
+  it("reports FAILED when there were items and devices but no device got the push", async () => {
+    await svc().subscribe(sub("gone-device"));
+    expect(await svc().runDaily()).toMatchObject({ status: "FAILED", itemCount: 1, sent: 0, failed: 1 });
+    expect(await store.list("notification_log")).toMatchObject([{ dedupe_key: `${TODAY}:digest`, status: "FAILED" }]);
+  });
+
+  it("a once-a-day job counts only once completed; failed or cut-off runs can be claimed again", async () => {
+    const s = svc();
+    const t = Date.parse("2026-11-29T03:00:00Z");
+    expect(await s.lastSuccess("backup")).toBeNull();
+    expect(await s.claimOnce("2026-11-29:backup", "backup", t)).toBe(true);
+    expect(await s.claimOnce("2026-11-29:backup", "backup", t + 1000)).toBe(false); // running
+    expect(await s.lastSuccess("backup")).toBeNull(); // not done yet
+    await s.completeClaim("2026-11-29:backup", "backup");
+    expect(await s.lastSuccess("backup")).toBe("2026-11-29");
+    expect(await s.claimOnce("2026-11-29:backup", "backup", t + 60 * 60_000)).toBe(false); // done today
+
+    const t2 = Date.parse("2026-12-06T03:00:00Z");
+    expect(await s.claimOnce("2026-12-06:backup", "backup", t2)).toBe(true);
+    await s.failClaim("2026-12-06:backup", "backup");
+    expect(await s.lastSuccess("backup")).toBe("2026-11-29");
+    expect(await s.claimOnce("2026-12-06:backup", "backup", t2 + 1000)).toBe(true); // same-day retry after a failure
+
+    // That retry is cut off (never completed): after STALE_CLAIM_MS it can be claimed again.
+    expect(await s.claimOnce("2026-12-06:backup", "backup", t2 + 5 * 60_000)).toBe(false);
+    expect(await s.claimOnce("2026-12-06:backup", "backup", t2 + STALE_CLAIM_MS + 2000)).toBe(true);
+    expect(await s.lastSuccess("backup")).toBe("2026-11-29");
   });
 
   it("drops subscriptions the push service says are gone, and ones that keep failing", async () => {
