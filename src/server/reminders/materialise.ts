@@ -99,7 +99,12 @@ export async function materialise(store: Store, today: string, only?: { sourceTy
   for (const r of t.vault_records.filter(mine)) specs.push(...vaultExpirySpecs(r));
   for (const it of t.purchase_items.filter(mine)) specs.push(...purchaseItemSpecs(it, invoices.get(it.invoice_id), today));
   for (const m of t.memos.filter(mine)) specs.push(...memoSpecs(m));
-  for (const k of t.tasks.filter(mine)) specs.push(...taskSpecs(k, today));
+  const resolvedTaskCycles = new Map<string, Set<string>>();
+  for (const d of dueItems) {
+    if (d.source_type !== "TASK" || (d.status !== "DONE" && d.status !== "SKIPPED")) continue;
+    resolvedTaskCycles.set(d.source_id, (resolvedTaskCycles.get(d.source_id) ?? new Set()).add(d.cycle_key));
+  }
+  for (const k of t.tasks.filter(mine)) specs.push(...taskSpecs(k, today, resolvedTaskCycles.get(k.id)));
 
   const known = new Set<string>(SOURCE_TYPES);
   const existing = dueItems.filter((d) => (ids ? ids.has(d.source_id) : known.has(d.source_type)));

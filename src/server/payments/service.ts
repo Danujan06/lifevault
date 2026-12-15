@@ -197,6 +197,11 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
     return d;
   }
 
+  /** A daily to-do keeps its next open days: doing or undoing one re-plans that to-do. */
+  async function rescheduleTask(d: StoredRow) {
+    if (d.source_type === "TASK") await materialise(store, today, { sourceIds: [d.source_id] });
+  }
+
   async function requireObligation(id: string): Promise<StoredRow> {
     const o = await store.get(O, id);
     if (!o || o.deleted_at) throw new NotFoundError(O, id);
@@ -352,7 +357,9 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
     async resolve(id: string, status: "DONE" | "SKIPPED"): Promise<DueItemDTO> {
       const d = await requireDue(id);
       if (d.status !== "OPEN") throw new ValidationError("This item is already resolved");
-      return toDueDTO(await store.update(D, id, { status, resolved_at: new Date().toISOString(), snoozed_until: "" }));
+      const updated = await store.update(D, id, { status, resolved_at: new Date().toISOString(), snoozed_until: "" });
+      await rescheduleTask(d);
+      return toDueDTO(updated);
     },
 
     async snooze(id: string, until: string): Promise<DueItemDTO> {
@@ -367,7 +374,9 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
       const d = await requireDue(id);
       if (d.status !== "DONE" && d.status !== "SKIPPED") throw new ValidationError("This item is already open");
       for (const p of (await store.list(P)).filter((x) => x.due_item_id === id)) await store.softDelete(P, p.id);
-      return toDueDTO(await store.update(D, id, { status: "OPEN", resolved_at: "" }));
+      const updated = await store.update(D, id, { status: "OPEN", resolved_at: "" });
+      await rescheduleTask(d);
+      return toDueDTO(updated);
     },
   };
 }
