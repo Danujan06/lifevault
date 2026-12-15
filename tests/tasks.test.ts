@@ -96,6 +96,21 @@ describe("to-dos service", () => {
     expect(after.filter((d) => d.status === "CANCELLED").map((d) => d.due_date)).toEqual([TODAY, addDays(TODAY, 1)]);
   });
 
+  it("doing today and tomorrow of a daily to-do keeps a next day open; undo puts it back", async () => {
+    const t = await svc().createTask(task({ repeat: "DAILY", startDate: TODAY }));
+    const pay = createPaymentsService({ store, today: TODAY });
+    const [today, tomorrow] = await open(t.id);
+    await pay.resolve(today.id, "DONE");
+    await pay.resolve(tomorrow.id, "SKIPPED");
+    expect((await open(t.id)).map((d) => d.due_date)).toEqual([addDays(TODAY, 2), addDays(TODAY, 3)]);
+    expect((await svc().getTask(t.id)).next?.dueDate).toBe(addDays(TODAY, 2)); // not shown as finished
+
+    await pay.reopen(tomorrow.id);
+    expect((await open(t.id)).map((d) => d.due_date)).toEqual([addDays(TODAY, 1), addDays(TODAY, 2)]);
+    await pay.reopen(today.id);
+    expect((await open(t.id)).map((d) => d.due_date)).toEqual([TODAY, addDays(TODAY, 1)]);
+  });
+
   it("a one-off to-do becomes one item on the timeline; Home and the due view see it", async () => {
     const t = await svc().createTask(task());
     expect(await items(t.id)).toMatchObject([{ source_type: "TASK", kind: "TASK", cycle_key: `on-${addDays(TODAY, 3)}`, title: "Pay school fees", status: "OPEN" }]);

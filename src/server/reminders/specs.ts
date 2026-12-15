@@ -159,9 +159,10 @@ export const DAILY_OPEN_DAYS = 2;
  * computed from the anchor (31st -> month end, no drift); cycles "wk-<n>", "YYYY-MM", "YYYY", so
  * renaming or moving the day updates the same rows. Repeats before the day the to-do was added
  * are skipped, so a past start date doesn't flood Home. Daily: cycle "day-<date>", only the
- * next DAILY_OPEN_DAYS days from today (or from the start date if that's later).
+ * next DAILY_OPEN_DAYS days from today (or from the start date if that's later) that aren't done
+ * or skipped yet (`resolvedCycles`), so doing tomorrow's early still leaves a next day open.
  */
-export function taskSpecs(t: StoredRow, today: string): DueSpec[] {
+export function taskSpecs(t: StoredRow, today: string, resolvedCycles: ReadonlySet<string> = new Set()): DueSpec[] {
   if (t.deleted_at || !isValidIso(t.start_date)) return [];
   const repeat = (TASK_REPEATS as readonly string[]).includes(t.repeat) ? (t.repeat as TaskRepeat) : "NONE";
   const title = t.title || "To-do";
@@ -169,7 +170,15 @@ export function taskSpecs(t: StoredRow, today: string): DueSpec[] {
   const from = addedOn(t) < t.start_date ? t.start_date : addedOn(t);
   if (repeat === "DAILY") {
     const first = from > today ? from : today;
-    return Array.from({ length: DAILY_OPEN_DAYS }, (_, i) => addDays(first, i)).map((d) => one("TASK", t.id, "TASK", `day-${d}`, title, d));
+    const out: DueSpec[] = [];
+    let open = 0;
+    for (let i = 0; open < DAILY_OPEN_DAYS && i < 400; i++) {
+      const d = addDays(first, i);
+      const key = `day-${d}`;
+      out.push(one("TASK", t.id, "TASK", key, title, d)); // resolved days are history: the diff leaves them alone
+      if (!resolvedCycles.has(key)) open++;
+    }
+    return out;
   }
   if (repeat === "WEEKLY") {
     const until = addDays(today, WEEKLY_HORIZON_DAYS);
