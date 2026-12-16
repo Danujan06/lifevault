@@ -196,3 +196,59 @@ test("Payments shows what's due in the next 7 days, per currency, and drops a bi
   await goto(page, "/payments");
   await expect(week).toContainText(/LKR\s3,500\.00 \+ USD\s10\.00 due/);
 });
+
+test("USD is counted in LKR at the rate in Settings; a Koko plan paid for a friend keeps its reminders but isn't spending", async ({ page }) => {
+  await signInWithPin(page);
+
+  // Rates typed in by hand (works whether or not Sampath's feed answers this test server).
+  await goto(page, "/settings");
+  const fx = page.getByTestId("fx-card");
+  await expect(fx.getByText("Last refreshed")).toBeVisible();
+  const manual = page.getByTestId("fx-manual-form");
+  if (!(await manual.evaluate((d) => (d as HTMLDetailsElement).open))) await manual.locator("summary").click();
+  await manual.getByLabel("O/D buying").fill("300");
+  await manual.getByLabel("T/T buying").fill("301");
+  await manual.getByLabel("T/T selling").fill("310");
+  await manual.getByRole("button", { name: "Save rates" }).click();
+  await expect(page.getByTestId("fx-row-USD")).toContainText("300.00");
+  await expect(page.getByTestId("fx-manual")).toBeVisible();
+
+  // A friend's Koko purchase, added through the form.
+  await goto(page, "/payments/new");
+  await page.getByLabel("Type").selectOption("LOAN");
+  await page.getByLabel("Name").fill("Koko · phone");
+  await page.getByRole("textbox", { name: "Amount" }).fill("10000");
+  await page.getByLabel(/paying this for someone else/).check();
+  await page.getByLabel("Who it's for").fill("Kasun");
+  await page.getByLabel("Next due date").fill(day(2));
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Paying for")).toBeVisible();
+  await expect(page.getByText("Kasun · not counted in your spending")).toBeVisible();
+  // Its reminder is still on Home.
+  await goto(page, "/");
+  await expect(page.getByTestId("due-row").filter({ hasText: "Koko · phone" })).toBeVisible();
+
+  const { obligation: sub } = await apiPost(page, "/api/obligations", { type: "SUBSCRIPTION", title: "Cloud", amount: "20", currency: "USD", startDate: day(1) });
+  await goto(page, "/payments");
+  await expect(page.getByTestId("obligation-card").filter({ hasText: "Cloud" })).toContainText(/≈ LKR\s6,000\.00/);
+  await expect(page.getByTestId("for-other-badge")).toHaveText("For Kasun");
+
+  // Pay both.
+  for (const title of ["Cloud", "Koko · phone"]) {
+    await goto(page, "/");
+    await page.getByTestId("due-row").filter({ hasText: title }).getByRole("button", { name: "Pay" }).click();
+    if (title === "Cloud") await expect(page.getByRole("dialog")).toContainText(/≈ LKR\s6,000\.00/);
+    await page.getByRole("dialog").getByRole("button", { name: "Mark paid" }).click();
+    await expect(page.getByText("Marked paid")).toBeVisible();
+  }
+  expect(sub.id).toBeTruthy();
+
+  await goto(page, "/payments");
+  await expect(page.getByTestId("paid-total")).toHaveText(/^LKR\s6,000\.00$/);
+  await expect(page.getByTestId("paid-for-others")).toContainText(/LKR\s10,000\.00 paid for others/);
+
+  await goto(page, "/spending");
+  await expect(page.getByTestId("spend-month-total")).toHaveText(/LKR\s6,000\.00/);
+  await expect(page.getByTestId("spend-notes")).toContainText(/includes USD\s20\.00, converted to LKR/);
+  await expect(page.getByTestId("spend-for-others")).toContainText(/Leaves out LKR\s10,000\.00/);
+});

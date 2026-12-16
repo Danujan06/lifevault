@@ -11,6 +11,7 @@ import { prepareUpload } from "@/lib/image";
 import { errorMessage, uploadAttachment, withConfirmation } from "@/features/vault/api";
 import { FilePickers } from "@/features/vault/attachments";
 import { useWarningConfirm } from "@/features/vault/dialogs";
+import { LkrHint } from "@/features/fx/api";
 import { dueAction, type DueItemDTO, type PaymentDTO } from "./api";
 
 /** Records a payment (date, amount, note, optional proof photo) and closes the item. */
@@ -28,6 +29,8 @@ export function PayDialog({
   const [errors, setErrors] = useState<{ amount?: string; paidOn?: string; form?: string }>({});
   const [proof, setProof] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  // Only to show "≈ LKR …" under a foreign-currency amount as you type.
+  const [typed, setTyped] = useState(item.expectedAmount);
   const { confirm, element } = useWarningConfirm();
 
   useEffect(() => {
@@ -36,8 +39,9 @@ export function PayDialog({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setErrors({});
       setProof(null);
+      setTyped(item.expectedAmount);
     }
-  }, [open]);
+  }, [open, item.expectedAmount]);
 
   const confirmDebit = item.kind === "CONFIRM_DEBIT";
 
@@ -117,7 +121,9 @@ export function PayDialog({
                 aria-describedby={errors.amount ? "amount-error" : undefined}
                 className="h-11 md:h-9"
                 autoFocus={!item.expectedAmount}
+                onChange={(e) => setTyped(e.target.value)}
               />
+              <LkrHint amount={Number(typed.replace(/,/g, "")) || 0} currency={item.currency || "LKR"} className="text-muted-foreground block text-xs" />
               <FieldError id="amount-error" message={errors.amount} />
             </div>
           </div>

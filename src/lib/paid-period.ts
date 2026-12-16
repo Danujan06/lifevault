@@ -44,3 +44,14 @@ export function paidInPeriod(months: SpendMonth[], period: PaidPeriod, today: st
   }
   return [...totals].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => b.amount - a.amount);
 }
+
+/** What you paid on other people's behalf in a period (left out of the totals above), per currency. */
+export function paidForOthersInPeriod(months: SpendMonth[], period: PaidPeriod, today: string): { currency: string; amount: number }[] {
+  const want = new Set(periodMonths(period, today));
+  const totals = new Map<string, number>();
+  for (const m of months) {
+    if (!want.has(m.month)) continue;
+    for (const [currency, v] of Object.entries(m.forOthers ?? {})) if (v) totals.set(currency, (totals.get(currency) ?? 0) + v);
+  }
+  return [...totals].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => b.amount - a.amount);
+}

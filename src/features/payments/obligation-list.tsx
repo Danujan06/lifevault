@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { describeSchedule, OBLIGATION_META, urgencyOf } from "@/lib/payment-meta";
 import { daysUntil } from "@/lib/format";
+import { LkrHint } from "@/features/fx/api";
 import { useObligations, type ObligationDTO } from "./api";
 import { UrgencyBadge } from "./urgency-badge";
 import { PaidSummary } from "./paid-summary";
@@ -98,7 +99,12 @@ function ObligationCard({ o }: { o: ObligationDTO }) {
               {o.title}
               {o.cardLast4 && <span className="text-muted-foreground font-mono text-sm"> ••{o.cardLast4}</span>}
             </p>
-            {o.amount && !o.amountVaries && <span className="shrink-0 text-sm font-medium">{formatMoney(Number(o.amount), o.currency)}</span>}
+            {o.amount && !o.amountVaries && (
+              <span className="flex shrink-0 flex-col items-end text-sm font-medium">
+                {formatMoney(Number(o.amount), o.currency)}
+                <LkrHint amount={Number(o.amount)} currency={o.currency} />
+              </span>
+            )}
           </div>
           <p className="text-muted-foreground truncate text-sm">{describeSchedule(o)}</p>
           <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -106,6 +112,11 @@ function ObligationCard({ o }: { o: ObligationDTO }) {
             {o.status === "ACTIVE" && o.next && days !== null && <UrgencyBadge urgency={urgencyOf(days, o.next.lowUrgency)} daysLeft={days} dueDate={o.next.dueDate} />}
             {o.status === "ACTIVE" && !o.next && <span className="text-muted-foreground text-xs">Nothing due</span>}
             {o.autoDebit && <span className="text-muted-foreground text-xs">Auto-debit</span>}
+            {o.forOther && (
+              <Badge variant="outline" data-testid="for-other-badge">
+                For {o.forWhom || "someone else"}
+              </Badge>
+            )}
           </div>
           {progress && (
             <div className="pt-2">

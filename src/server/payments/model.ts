@@ -41,6 +41,9 @@ export const obligationInput = z
     status: z.enum(["ACTIVE", "PAUSED", "ENDED"]).default("ACTIVE"),
     notes: z.string().max(5000).default(""),
     tags: z.array(z.string().trim().min(1).max(30)).max(20).default([]),
+    /** Paid on someone else's behalf: the reminders are yours, the money isn't your spending. */
+    forOther: z.boolean().default(false),
+    forWhom: z.string().trim().max(60).default(""),
     acknowledgeWarnings: z.boolean().default(false),
   })
   .superRefine((o, ctx) => {
@@ -106,6 +109,8 @@ export interface ObligationDTO {
   status: "ACTIVE" | "PAUSED" | "ENDED";
   notes: string;
   tags: string[];
+  forOther: boolean;
+  forWhom: string;
   createdAt: string;
   updatedAt: string;
   /** Next open payment (not statements). */

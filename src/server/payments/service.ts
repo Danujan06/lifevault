@@ -139,6 +139,8 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
       status: i.status,
       notes: i.notes,
       tags: [...new Set(i.tags.map((t) => t.toLowerCase().replace(/,/g, " ")))].join(","),
+      for_other: String(i.forOther),
+      for_whom: i.forOther ? i.forWhom : "",
     };
   }
 
@@ -171,6 +173,8 @@ export function createPaymentsService({ store, today }: PaymentsDeps) {
       status: (["ACTIVE", "PAUSED", "ENDED"].includes(o.status) ? o.status : "ACTIVE") as ObligationDTO["status"],
       notes: o.notes,
       tags: list(o.tags),
+      forOther: bool(o.for_other),
+      forWhom: bool(o.for_other) ? (o.for_whom ?? "") : "",
       createdAt: o.created_at,
       updatedAt: o.updated_at,
       next: next ? toDueDTO(next) : null,

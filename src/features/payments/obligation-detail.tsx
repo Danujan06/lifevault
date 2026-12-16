@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { formatIsoDate, formatMoney } from "@/lib/format";
 import { describeSchedule, OBLIGATION_META } from "@/lib/payment-meta";
 import { errorMessage } from "@/features/vault/api";
+import { LkrHint } from "@/features/fx/api";
 import { payKeys, useObligation } from "./api";
 import { DueRow } from "./due-row";
 import { installmentProgress } from "./obligation-list";
@@ -83,8 +84,20 @@ export function ObligationDetail({ id }: { id: string }) {
       <Card>
         <CardContent className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
           <Fact label="Schedule" value={describeSchedule(o)} />
-          <Fact label="Amount" value={o.amountVaries || !o.amount ? "Varies" : formatMoney(Number(o.amount), o.currency)} />
+          <Fact
+            label="Amount"
+            value={
+              o.amountVaries || !o.amount ? (
+                "Varies"
+              ) : (
+                <>
+                  {formatMoney(Number(o.amount), o.currency)} <LkrHint amount={Number(o.amount)} currency={o.currency} />
+                </>
+              )
+            }
+          />
           <Fact label="Status" value={o.status === "ACTIVE" ? (o.autoDebit ? "Active · auto-debit" : "Active") : o.status === "PAUSED" ? "Paused" : "Ended"} />
+          {o.forOther && <Fact label="Paying for" value={`${o.forWhom || "Someone else"} · not counted in your spending`} />}
           {o.endDate && <Fact label="Ends" value={formatIsoDate(o.endDate)} />}
           {o.paidTotal > 0 && <Fact label="Paid so far (recorded)" value={formatMoney(o.paidTotal, o.currency)} />}
           {o.vaultRecordId && (
@@ -175,7 +188,7 @@ export function ObligationDetail({ id }: { id: string }) {
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
       <p className="text-muted-foreground text-xs">{label}</p>

@@ -39,6 +39,7 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
   const [type, setType] = useState<ObligationType>(obligation?.type ?? defaultType ?? "UTILITY");
   const [recType, setRecType] = useState<RecType>(obligation?.recurrence.type ?? (defaultType === "RENEWAL" || defaultType === "INSURANCE" ? "YEARLY" : "MONTHLY"));
   const [varies, setVaries] = useState(obligation?.amountVaries ?? false);
+  const [forOther, setForOther] = useState(obligation?.forOther ?? false);
   const [dueRuleType, setDueRuleType] = useState<"FIXED_DAY" | "AFTER_STATEMENT">(obligation?.dueRule?.type ?? "FIXED_DAY");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -80,6 +81,8 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
       status: (str("status") || "ACTIVE") as "ACTIVE" | "PAUSED" | "ENDED",
       notes: String(f.get("notes") ?? ""),
       tags: [] as string[],
+      forOther,
+      forWhom: forOther ? str("forWhom") : "",
     };
 
     const found: Record<string, string> = {};
@@ -209,6 +212,23 @@ export function ObligationForm({ obligation, defaultType }: { obligation?: Oblig
             </div>
           )}
           {isCard && <input type="hidden" name="currency" value={obligation?.currency ?? "LKR"} />}
+          <div className="space-y-2 sm:col-span-2">
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" id="forOther" name="forOther" checked={forOther} onChange={(e) => setForOther(e.target.checked)} className={`${checkClass} mt-0.5`} />
+              <span>
+                I&apos;m paying this for someone else
+                <span className="text-muted-foreground block text-xs">
+                  Like a friend&apos;s Koko or Mint Pay purchase on your account. You still get the reminders (the due date is yours), but the money isn&apos;t counted in your spending.
+                </span>
+              </span>
+            </label>
+            {forOther && (
+              <div className="space-y-1 pl-6 sm:max-w-xs">
+                <Label htmlFor="forWhom">Who it&apos;s for</Label>
+                <Input id="forWhom" name="forWhom" maxLength={60} defaultValue={obligation?.forWhom} placeholder="Kasun" className="h-11 md:h-9" />
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
 

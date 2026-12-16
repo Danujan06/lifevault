@@ -5,7 +5,7 @@ import { BASE_COLUMNS } from "./types";
  * Columns are matched by name, so reordering them by hand in the sheet is safe.
  * New phases add tables/columns here; ensureSchema() adds whatever is missing.
  */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 const TABLE_COLUMNS = {
   _meta: ["key", "value"],
@@ -60,6 +60,8 @@ const TABLE_COLUMNS = {
     "status", // ACTIVE | PAUSED | ENDED
     "notes",
     "tags",
+    "for_other", // v9: "true" = paid on someone else's behalf (e.g. a friend's Koko purchase): reminders stay, spending leaves it out
+    "for_whom", // v9: optional name of who it's for
   ],
   due_items: [
     "source_type", // OBLIGATION | VAULT_EXPIRY | WARRANTY | RETURN_WINDOW | SERVICE | MEMO

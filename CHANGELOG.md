@@ -11,6 +11,8 @@ One row per change: the date, the type, and a short description in plain words.
 
 | Date | Type | Description |
 |------|------|-------------|
+| 2026-12-16 | Feature | Payments can be marked "paying for someone else" (a friend's Koko or Mint Pay purchase): reminders stay, the money is left out of your spending |
+| 2026-12-16 | Feature | USD and other currencies are counted in LKR at Sampath Bank's rate of the day; Settings shows the rates, when they were refreshed, and lets you type them in |
 | 2026-12-16 | Docs | Added this changelog, rebuilt from the full git history |
 | 2026-12-16 | Feature | Payments shows what you've paid this month or any other period |
 | 2026-12-16 | Feature | Spending shows the average and total over the last 3 full months |

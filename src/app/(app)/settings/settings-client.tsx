@@ -21,6 +21,7 @@ import { CalendarFeedCard } from "@/features/notifications/calendar-feed-card";
 import { ClaudeCard } from "@/features/claude/claude-card";
 import { NotificationsCard } from "@/features/notifications/notifications-card";
 import { ExportCard } from "@/features/export/export-card";
+import { ExchangeRatesCard } from "@/features/fx/exchange-rates-card";
 
 interface Props {
   email: string;
@@ -34,6 +35,7 @@ export function SettingsClient({ email, storeKind, timezone, currency }: Props) 
   return (
     <div className="space-y-4">
       <NotificationsCard />
+      <ExchangeRatesCard />
       <AppearanceCard />
       <AutoLockCard />
       <FaceIdCard />

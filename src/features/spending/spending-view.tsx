@@ -4,12 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { ShoppingBag } from "@/components/icons";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import { formatIsoDate, formatMoney } from "@/lib/format";
+import { fxColumnLabel, type FxColumn } from "@/lib/fx";
 import { OBLIGATION_META } from "@/lib/payment-meta";
 import { cn } from "@/lib/utils";
 import type { SpendCategory, SpendingSummary } from "@/server/spending";
 
-type Data = SpendingSummary & { mainCurrency: string };
+type Data = SpendingSummary & { mainCurrency: string; fx: { column: FxColumn; date: string } | null };
 
 const CATEGORY_LABEL = (c: SpendCategory) => (c === "PURCHASE" ? "Purchases" : OBLIGATION_META[c].label);
 const CATEGORY_ICON = (c: SpendCategory) => (c === "PURCHASE" ? ShoppingBag : OBLIGATION_META[c].icon);
@@ -71,6 +72,8 @@ export function SpendingView() {
     .map(([c, v]) => ({ c: c as SpendCategory, v: v ?? 0 }))
     .sort((a, b) => b.v - a.v);
   const catMax = Math.max(...cats.map((x) => x.v), 1);
+  const converted = Object.entries(sel.converted ?? {}).filter(([, v]) => v > 0);
+  const forOthers = Object.entries(sel.forOthers ?? {}).filter(([, v]) => v > 0);
 
   return (
     <div className="space-y-6">
@@ -197,8 +200,25 @@ export function SpendingView() {
         )}
       </section>
 
+      {((converted.length > 0 && currency === "LKR") || forOthers.length > 0) && (
+        <ul className="text-muted-foreground space-y-1 text-xs" data-testid="spend-notes">
+          {converted.length > 0 && data.fx && currency === "LKR" && (
+            <li>
+              {monthName(sel.month, "long")} includes {converted.map(([c, v]) => formatMoney(v, c)).join(" + ")}, converted to LKR at Sampath Bank&apos;s {fxColumnLabel(data.fx.column)} rate of the day.
+            </li>
+          )}
+          {forOthers.length > 0 && (
+            <li data-testid="spend-for-others">
+              Leaves out {forOthers.map(([c, v]) => formatMoney(v, c)).join(" + ")} you paid for others in {monthName(sel.month, "long")}.
+            </li>
+          )}
+        </ul>
+      )}
       <p className="text-muted-foreground text-xs">
-        Counts payments you recorded (by the day you paid) and purchases (by purchase date). Amounts in other currencies aren&apos;t converted.
+        Counts payments you recorded (by the day you paid) and purchases (by purchase date), but not payments you make for someone else.{" "}
+        {data.fx
+          ? `Other currencies are converted to LKR at Sampath Bank's ${fxColumnLabel(data.fx.column)} rate (latest ${formatIsoDate(data.fx.date)}; see Settings).`
+          : "Amounts in other currencies aren't converted."}
       </p>
     </div>
   );

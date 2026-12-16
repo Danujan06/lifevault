@@ -6,6 +6,8 @@ const month = (m: string, lkr: Record<string, number>, usd?: Record<string, numb
   month: m,
   totals: {},
   byCategory: { LKR: lkr, ...(usd ? { USD: usd } : {}) },
+  forOthers: {},
+  converted: {},
 });
 
 describe("paid in a period", () => {
