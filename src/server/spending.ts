@@ -3,10 +3,8 @@ import type { Store } from "@/server/store/types";
 
 /**
  * Money that went out, by month: payments recorded against bills, loans and cards (by the
- * day they were paid), plus purchases (by purchase date).
- *
- * With `convert`, amounts in other currencies are turned into the main currency at the rate of
- * the day they were paid (see lib/fx.ts); an amount with no rate known stays in its own currency.
+ * day they were paid), plus purchases (by purchase date). Amounts are kept per currency and
+ * never converted; the page charts the main currency and lists any others.
  * Payments for obligations marked "for someone else" aren't your spending: they're left out of
  * the totals and counted on their own in `forOthers`.
  */
@@ -21,8 +19,6 @@ export interface SpendMonth {
   byCategory: Record<string, Partial<Record<SpendCategory, number>>>;
   /** currency -> what you paid on someone else's behalf (not in the totals) */
   forOthers: Record<string, number>;
-  /** original currency -> amount that was converted into the main currency (in the totals) */
-  converted: Record<string, number>;
 }
 
 export interface SpendingSummary {
@@ -35,18 +31,12 @@ export interface SpendingSummary {
   since: string;
 }
 
-export interface SpendingOptions {
-  count?: number;
-  /** Convert into `to` with `rate(currency, date)` (units of `to` per 1 unit; null = unknown). */
-  convert?: { to: string; rate: (currency: string, date: string) => number | null };
-}
-
 const amountOf = (v: string) => {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
-/** Money rounded to cents, so converted sums don't print as 6559.999999. */
+/** Money rounded to cents, so sums don't print as 6559.999999. */
 const cents = (n: number) => Math.round(n * 100) / 100;
 
 function monthsEnding(today: string, count: number): string[] {
@@ -57,14 +47,13 @@ function monthsEnding(today: string, count: number): string[] {
   });
 }
 
-export async function spendingSummary(store: Store, today: string, opts: SpendingOptions = {}): Promise<SpendingSummary> {
-  const count = opts.count ?? 12;
+export async function spendingSummary(store: Store, today: string, count = 12): Promise<SpendingSummary> {
   const t = await store.batchList(["payments", "invoices"]);
   // Deleted obligations too: deleting a finished plan mustn't change what its payments count as.
   const obligations = await store.list("obligations", { includeDeleted: true });
   const types = new Map(obligations.map((o) => [o.id, (OBLIGATION_TYPES as readonly string[]).includes(o.type) ? (o.type as ObligationType) : "CUSTOM"]));
   const forOther = new Set(obligations.filter((o) => o.for_other === "true").map((o) => o.id));
-  const months = monthsEnding(today, count).map((month): SpendMonth => ({ month, totals: {}, byCategory: {}, forOthers: {}, converted: {} }));
+  const months = monthsEnding(today, count).map((month): SpendMonth => ({ month, totals: {}, byCategory: {}, forOthers: {} }));
   const index = new Map(months.map((m) => [m.month, m]));
   const use = new Map<string, number>();
   let since = "";
@@ -74,24 +63,14 @@ export async function spendingSummary(store: Store, today: string, opts: Spendin
     if (month && amount && !others && (!since || month < since)) since = month;
     const m = index.get(month);
     if (!m || !amount) return;
-    let cur = currency || "LKR";
-    let value = amount;
-    const conv = opts.convert;
-    if (conv && cur !== conv.to) {
-      const rate = conv.rate(cur, date.slice(0, 10));
-      if (rate) {
-        if (!others) m.converted[cur] = cents((m.converted[cur] ?? 0) + amount);
-        value = amount * rate;
-        cur = conv.to;
-      }
-    }
+    const cur = currency || "LKR";
     if (others) {
-      m.forOthers[cur] = cents((m.forOthers[cur] ?? 0) + value);
+      m.forOthers[cur] = cents((m.forOthers[cur] ?? 0) + amount);
       return;
     }
-    m.totals[cur] = cents((m.totals[cur] ?? 0) + value);
+    m.totals[cur] = cents((m.totals[cur] ?? 0) + amount);
     const cats = (m.byCategory[cur] ??= {});
-    cats[category] = cents((cats[category] ?? 0) + value);
+    cats[category] = cents((cats[category] ?? 0) + amount);
     use.set(cur, (use.get(cur) ?? 0) + 1);
   };
 

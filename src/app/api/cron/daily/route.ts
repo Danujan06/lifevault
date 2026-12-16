@@ -3,7 +3,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import { todayIso } from "@/lib/format";
 import { audit, auditContextFrom } from "@/server/audit";
 import { env } from "@/server/env";
-import { refreshFx } from "@/server/fx";
 import { driveClient } from "@/server/google/client";
 import { backupSpreadsheet } from "@/server/google/backup";
 import { diffDays } from "@/server/reminders/dates";
@@ -49,17 +48,6 @@ export const GET = route(async (req: NextRequest) => {
     console.error(`to-do cleanup failed: ${(err as Error)?.name ?? "error"}`);
   }
 
-  // Sampath's exchange rates, so spending converts at the day's rate even on days the app isn't opened.
-  let fx: "ok" | "failed" | "off" = "off";
-  if (env().LV_CURRENCY === "LKR") {
-    try {
-      fx = (await refreshFx(today)).lastError ? "failed" : "ok";
-    } catch (err) {
-      fx = "failed";
-      console.error(`fx refresh failed: ${(err as Error)?.name ?? "error"}`);
-    }
-  }
-
   let backup: "skipped" | "done" | "already" | "failed" = "skipped";
   const isSunday = new Date(`${today}T00:00:00Z`).getUTCDay() === 0;
   const e = env();
@@ -79,8 +67,8 @@ export const GET = route(async (req: NextRequest) => {
     } else backup = "already";
   }
 
-  await audit("cron.daily", auditContextFrom(req), { detail: `${digest.status} items=${digest.itemCount} sent=${digest.sent} backup=${backup} tasksPurged=${tasksPurged} fx=${fx}` });
-  return NextResponse.json({ today, digest, backup, tasksPurged, fx }, { headers: { "Cache-Control": "no-store" } });
+  await audit("cron.daily", auditContextFrom(req), { detail: `${digest.status} items=${digest.itemCount} sent=${digest.sent} backup=${backup} tasksPurged=${tasksPurged}` });
+  return NextResponse.json({ today, digest, backup, tasksPurged }, { headers: { "Cache-Control": "no-store" } });
 });
 
 /** No successful backup in the last 7 days (a Sunday backup failed or was missed). */

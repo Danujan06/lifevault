@@ -18,9 +18,7 @@ export type SettingKey =
   | "mcp_last_used_at"
   | "mcp_categories"
   | "mcp_activity"
-  | "mcp_off"
-  | "fx_rates"
-  | "fx_column";
+  | "mcp_off";
 
 /** `fresh` skips the 30-second read cache: for checks that must see a change at once (revoking a key). */
 export async function getSetting(key: SettingKey, opts: { fresh?: boolean } = {}): Promise<string | null> {

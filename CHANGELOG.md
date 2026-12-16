@@ -7,6 +7,12 @@ One row per change: the date, the type, and a short description in plain words.
 
 **Adding an entry:** put a new row at the top of the table, under the newest date heading (add a heading for today if there isn't one). Keep the description to one short line about what changed for the user, not how the code changed.
 
+## 2026-12-17
+
+| Date | Type | Description |
+|------|------|-------------|
+| 2026-12-17 | Chore | Removed the Sampath Bank exchange rates (the bank's site doesn't let the app read them); other currencies are shown as they are again |
+
 ## 2026-12-16
 
 | Date | Type | Description |
