@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { useEffect, useState } from "react";
+import { ClipboardAutoClear } from "@/components/clipboard-auto-clear";
 import { Toaster } from "@/components/ui/sonner";
 import { ServiceWorkerRegistrar } from "@/components/sw-registrar";
 
@@ -22,6 +23,7 @@ export function Providers({ children, nonce }: { children: React.ReactNode; nonc
       <QueryClientProvider client={queryClient}>
         {children}
         <Toaster position="top-center" richColors closeButton />
+        <ClipboardAutoClear />
         <ServiceWorkerRegistrar />
       </QueryClientProvider>
     </ThemeProvider>

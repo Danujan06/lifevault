@@ -74,7 +74,9 @@ Reminders before expiry come **90, 30 and 7 days before, and on the day**.
 Add numbers such as your NIC, passport, TIN or policy number under **Secure numbers**. They are encrypted and shown masked (`•••• 6543`).
 
 - **👁 Show** reveals the number for 30 seconds, then hides it again.
-- **Copy** copies it. On a computer, the clipboard clears itself after 60 seconds while the tab stays open. On iPhone it doesn't, so clear it yourself.
+- **Copy** copies it. On a computer, the clipboard clears itself after 60 seconds; if you're in another window by then, it clears when you come back to LifeVault (in Safari and Firefox, at your first click or key press there). Anything else you copied in between is cleared too. Keep the tab open, or nothing is cleared. On iPhone it doesn't clear, so do it yourself.
+  - **Windows clipboard history (Win+V) keeps its own copy**, which no website can remove. Delete the entry there (**⋯ → Delete**), or turn history off in Windows **Settings → System → Clipboard**.
+- **⋯ → Edit label or value** changes a saved number. The current value isn't shown in the form; leave **New value** empty to keep it.
 - **Ask for PIN every time** makes the number need your PIN on every show or copy. **Turning this off also needs your PIN.**
 - **Pin to Home** puts the number in Pinned numbers on Home. Pinning never changes the PIN setting: a protected number still asks for your PIN when you copy it from Home.
 
@@ -283,5 +285,5 @@ Press **Ctrl+K** (or **⌘K** on Mac, or tap the search icon on iPhone) to searc
 - Turn on **Ask for PIN every time** for your most sensitive numbers.
 - Upload sensitive scans as **Encrypted**. Use *Readable in Google Drive* only for things you'd be fine with anyone in your Google account seeing.
 - Keep the **calendar feed link private**. If it leaks, create a new one.
-- On iPhone, clear the clipboard after copying a number.
+- On iPhone, clear the clipboard after copying a number. On Windows, delete it from clipboard history (Win+V) too, or turn history off.
 - Use **Sign out everywhere** if you lose a device.

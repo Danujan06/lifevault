@@ -97,7 +97,7 @@ Reviewed at the end of every phase against the OWASP Top 10 (2021). ✅ done · 
 
 ### Known limitations / follow-ups
 
-- Clipboard auto-clear is best effort: desktop browsers only, while the tab has focus; iOS doesn't allow it at all (stated in the UI).
+- Clipboard auto-clear is best effort: desktop browsers only, after 60 s or when the user next returns to the tab, and never if the tab is closed first; iOS doesn't allow it at all. Windows clipboard history (Win+V) keeps its own copy that a web page can't remove (stated in the UI).
 - PDF metadata (author, creation tool) is not stripped.
 - Deleted attachments go to the Drive trash (recoverable for 30 days) and soft-deleted rows stay in the sheet until the Phase 6 purge job.
 

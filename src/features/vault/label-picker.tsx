@@ -15,6 +15,7 @@ export function LabelPicker({
   id,
   name,
   ariaLabel,
+  initial = "",
   invalid,
   describedBy,
   onEdit,
@@ -22,12 +23,15 @@ export function LabelPicker({
   id: string;
   name: string;
   ariaLabel: string;
+  /** Label to start from when editing; one that isn't in the list opens as a custom label. */
+  initial?: string;
   invalid?: boolean;
   describedBy?: string;
   onEdit?: () => void;
 }) {
-  const [choice, setChoice] = useState("");
-  const [custom, setCustom] = useState("");
+  const initialIsCustom = initial !== "" && !FIELD_SUGGESTIONS.includes(initial);
+  const [choice, setChoice] = useState(initialIsCustom ? CUSTOM : initial);
+  const [custom, setCustom] = useState(initialIsCustom ? initial : "");
   const customRef = useRef<HTMLInputElement>(null);
   const isCustom = choice === CUSTOM;
 

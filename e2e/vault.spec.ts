@@ -74,6 +74,102 @@ test("copying a pinned number puts it on the clipboard", async ({ page, context,
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("199912345678");
 });
 
+for (const locked of [false, true]) {
+  test(`a copied number is cleared on return when the minute ran out in another window${locked ? ", even if the app locked" : ""}`, async ({ page, context, browserName }) => {
+    test.skip(browserName !== "chromium", "clipboard permissions can only be granted in Chromium");
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    // Playwright pages always count as focused, so pretend the user is in another window.
+    await page.addInitScript(() => {
+      document.hasFocus = () => sessionStorage.getItem("test-away") !== "1";
+    });
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+    await page.clock.install();
+    await signInWithPin(page);
+    await createRecord(page, { title: "Income tax", label: "TIN", value: "123456789" });
+    await page.getByRole("button", { name: "Copy TIN" }).click();
+    await expect(page.getByText("TIN copied")).toBeVisible();
+
+    await page.evaluate(() => sessionStorage.setItem("test-away", "1"));
+    await page.clock.runFor(61_000);
+    if (locked) await goto(page, "/lock");
+    expect(await clipboard()).toBe("123456789"); // the browser refuses to clear it from the background
+
+    await page.evaluate(() => {
+      sessionStorage.removeItem("test-away");
+      window.dispatchEvent(new Event("focus"));
+    });
+    await expect.poll(clipboard).toBe("");
+
+    // Only once: what's copied afterwards is left alone.
+    await page.evaluate(() => navigator.clipboard.writeText("something else"));
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.clock.runFor(61_000);
+    expect(await clipboard()).toBe("something else");
+  });
+}
+
+/** Opens the edit form for a saved secure number. */
+async function editField(page: Page, label: string) {
+  await page.getByRole("button", { name: `More actions for ${label}` }).click();
+  await page.getByRole("button", { name: "Edit label or value" }).click();
+  return page.getByRole("form", { name: `Edit ${label}` });
+}
+
+test("a secure number's value and label can be edited", async ({ page }) => {
+  await signInWithPin(page);
+  await createRecord(page, { title: "Income tax", label: "TIN", value: "123456789", pinned: true });
+  const field = page.getByTestId("secure-field");
+  await page.getByRole("button", { name: "Show TIN" }).click();
+  await expect(field).toContainText("123456789");
+
+  let form = await editField(page, "TIN");
+  await expect(form.getByLabel("Edit label")).toHaveValue("TIN");
+  await expect(form.getByLabel("New value")).toHaveValue("");
+  await form.getByLabel("New value").fill("987654321");
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(field).toContainText("•••• 4321");
+  await expect(field.getByLabel("Pinned")).toBeVisible();
+
+  // Label only: the value stays.
+  form = await editField(page, "TIN");
+  await pickLabel(page, "Edit label", "Old tax number");
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(field).toContainText("Old tax number");
+  await page.getByRole("button", { name: "Show Old tax number" }).click();
+  await expect(field).toContainText("987654321");
+
+  // A custom label is filled in again; card numbers still need confirming.
+  form = await editField(page, "Old tax number");
+  await expect(form.getByLabel("Edit label, custom")).toHaveValue("Old tax number");
+  await form.getByLabel("New value").fill("4111 1111 1111 1111");
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Looks like a full card number");
+  await page.getByRole("button", { name: "Go back and fix" }).click();
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await expect(field).toContainText("•••• 4321");
+});
+
+test("editing a PIN-protected number keeps it protected", async ({ page }) => {
+  await signInWithPin(page);
+  await createRecord(page, { title: "Income tax", label: "TIN", value: "123456789" });
+  await page.getByRole("button", { name: "More actions for TIN" }).click();
+  await page.getByRole("button", { name: "Always ask for PIN" }).click();
+  const field = page.getByTestId("secure-field");
+  await expect(field.getByLabel("PIN required")).toBeVisible();
+
+  const form = await editField(page, "TIN");
+  await form.getByLabel("New value").fill("987654321");
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(field.getByLabel("PIN required")).toBeVisible();
+  await expect(field).not.toContainText("4321");
+
+  await page.getByRole("button", { name: "Show TIN" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("PIN").fill(PIN);
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(field).toContainText("987654321");
+});
+
 test("a field marked 'ask for PIN' needs the PIN every time", async ({ page }) => {
   await signInWithPin(page);
   await createRecord(page, { title: "Passport" });

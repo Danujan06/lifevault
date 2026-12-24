@@ -7,6 +7,13 @@ One row per change: the date, the type, and a short description in plain words.
 
 **Adding an entry:** put a new row at the top of the table, under the newest date heading (add a heading for today if there isn't one). Keep the description to one short line about what changed for the user, not how the code changed.
 
+## 2026-12-24
+
+| Date | Type | Description |
+|------|------|-------------|
+| 2026-12-24 | Feature | Secure numbers in the Vault can be edited: change the label or the value from the ⋯ menu |
+| 2026-12-24 | Security | A copied secure number is now cleared from the clipboard even if you were in another window after 60 seconds (it clears when you come back); the message also warns that Windows clipboard history keeps its own copy |
+
 ## 2026-12-17
 
 | Date | Type | Description |

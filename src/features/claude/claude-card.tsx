@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { cancelClipboardClear } from "@/lib/clipboard";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { errorMessage } from "@/features/vault/api";
@@ -49,7 +50,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
           variant="outline"
           aria-label={`Copy ${label.toLowerCase()}`}
           onClick={async () => {
-            await navigator.clipboard.writeText(value).catch(() => undefined);
+            await navigator.clipboard.writeText(value).then(cancelClipboardClear, () => undefined);
             toast.success("Copied");
           }}
         >
