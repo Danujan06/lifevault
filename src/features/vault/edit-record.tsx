@@ -18,7 +18,7 @@ export function EditRecord({ id }: { id: string }) {
       {data && (
         <>
           <RecordForm mode="edit" record={data.record} />
-          <p className="text-muted-foreground text-xs">Secure numbers and files are edited on the record page.</p>
+          <p className="text-muted-foreground text-xs">Secure numbers and files are changed on the record page. For a number, open its ⋯ menu and choose Edit label or value.</p>
         </>
       )}
     </div>

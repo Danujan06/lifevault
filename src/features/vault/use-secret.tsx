@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ApiRequestError } from "@/lib/api";
-import { copySecret } from "@/lib/clipboard";
+import { autoClearNote, copySecret } from "@/lib/clipboard";
 import { confirmWithFaceId, hasDevicePasskey, isCancelled } from "@/lib/passkey";
 import { revealField, type RevealAuth } from "./api";
 import { PinDialog } from "./dialogs";
@@ -64,7 +64,7 @@ export function useSecret(field: { id: string; label: string; requirePin: boolea
   async function doCopy(auth?: string | RevealAuth | (() => Promise<RevealAuth>)) {
     const { autoClear } = await copySecret(async () => revealField(field.id, "copy", typeof auth === "function" ? await auth() : auth));
     toast.success(`${field.label} copied`, {
-      description: autoClear ? "The clipboard is cleared after 60 seconds." : undefined,
+      description: autoClear ? autoClearNote() : undefined,
     });
   }
 

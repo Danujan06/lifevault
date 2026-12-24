@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, Eye, EyeOff, Lock, MoreHorizontal, Pin, PinOff, Trash2 } from "@/components/icons";
+import { Copy, Eye, EyeOff, Lock, MoreHorizontal, Pencil, Pin, PinOff, Trash2 } from "@/components/icons";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { errorMessage, vaultKeys, type SecureFieldDTO } from "./api";
 import { PinDialog } from "./dialogs";
+import { EditFieldForm } from "./edit-field-form";
 import { pinError, useSecret } from "./use-secret";
 
 export function SecureFieldRow({ field }: { field: SecureFieldDTO }) {
@@ -17,6 +18,7 @@ export function SecureFieldRow({ field }: { field: SecureFieldDTO }) {
   const s = useSecret(field);
   const [menu, setMenu] = useState(false);
   const [unprotect, setUnprotect] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   async function update(body: Record<string, unknown>, done: string) {
     try {
@@ -44,6 +46,14 @@ export function SecureFieldRow({ field }: { field: SecureFieldDTO }) {
     } catch (err) {
       toast.error(errorMessage(err));
     }
+  }
+
+  if (editing) {
+    return (
+      <li className="py-3" data-testid="secure-field">
+        <EditFieldForm field={field} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />
+      </li>
+    );
   }
 
   return (
@@ -92,6 +102,11 @@ export function SecureFieldRow({ field }: { field: SecureFieldDTO }) {
             <SheetTitle>{field.label}</SheetTitle>
           </SheetHeader>
           <div className="grid gap-2 px-4 pb-6">
+            {/* Hides a revealed value first, so the old one can't reappear after saving. */}
+            <Button variant="outline" className="h-11 justify-start" onClick={() => (setMenu(false), s.hide(), setEditing(true))}>
+              <Pencil />
+              Edit label or value
+            </Button>
             <Button variant="outline" className="h-11 justify-start" onClick={() => (setMenu(false), update({ pinned: !field.pinned }, field.pinned ? "Unpinned" : "Pinned to Home"))}>
               {field.pinned ? <PinOff /> : <Pin />}
               {field.pinned ? "Unpin from Home" : "Pin to Home for quick copy"}

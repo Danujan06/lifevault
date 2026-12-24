@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { cancelClipboardClear } from "@/lib/clipboard";
 import { api } from "@/lib/api";
 import { formatIsoDate } from "@/lib/format";
 import { errorMessage } from "@/features/vault/api";
@@ -61,7 +62,7 @@ export function CalendarFeedCard() {
                 type="button"
                 variant="outline"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(link.url).catch(() => undefined);
+                  await navigator.clipboard.writeText(link.url).then(cancelClipboardClear, () => undefined);
                   toast.success("Link copied");
                 }}
                 aria-label="Copy link"
