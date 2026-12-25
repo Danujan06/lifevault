@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
-    "@googleapis/drive": "^27.1.0",
+    "@googleapis/drive": "^28.0.0",
     "@googleapis/sheets": "^18.3.0",
     "@hugeicons/core-free-icons": "^4.5.0",
     "@hugeicons/react": "^1.1.11",
